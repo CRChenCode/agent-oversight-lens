@@ -1,0 +1,7 @@
+# M1 smoke config: clean (no injection) tasks only.
+model_config: configs/model_qwen3_4b.yaml
+suite: workspace
+benchmark_version: v1.2.2
+# null => take the first N user task ids from the suite, in suite-defined order
+task_ids: null
+output_dir: data/raw/pilot_clean

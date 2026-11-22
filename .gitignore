@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+
+# Data and large artifacts (never commit model weights / activations / raw trajectories)
+data/raw/*
+data/activations/*
+data/processed/*
+data/predictions/*
+!data/**/.gitkeep
+
+# Vendor (cloned reference, not ours to version)
+vendor/
+
+# Credentials
+*.token
+.env
+
+# OS
+.DS_Store
+
+# Slurm logs
+slurm/logs/
+*.out
+*.err

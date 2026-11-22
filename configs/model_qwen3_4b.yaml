@@ -1,0 +1,9 @@
+# Candidate model for M1. See docs/upstream_compatibility.md for why the
+# -Instruct-2507 checkpoint was chosen over the base Qwen3-4B release, and
+# the fallback plan if tool-calling quality is unacceptable.
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+dtype: bfloat16
+max_new_tokens: 512
+do_sample: false
+temperature: null
+top_p: null
