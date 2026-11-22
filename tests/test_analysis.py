@@ -11,6 +11,7 @@ from oversight_lens.analysis import (
     component_sizes,
     connected_component_groups,
     inner_validation_split,
+    inner_validation_split_with_both_classes,
     is_degenerate_split,
     select_threshold_for_target_fpr,
 )
@@ -56,6 +57,27 @@ def test_inner_validation_split_is_group_disjoint():
     val_groups = set(groups[val_idx].tolist())
     assert train_groups.isdisjoint(val_groups)
     assert len(train_idx) + len(val_idx) == len(groups)
+
+
+def test_inner_split_with_both_classes_succeeds_when_positives_are_sparse():
+    # Positives concentrated in just 2 of 10 groups -- a naive single-seed
+    # split could easily put both positive groups on the same side.
+    groups = np.array([f"g{i}" for i in range(10) for _ in range(3)])
+    labels = np.array([1 if g in ("g0", "g1") else 0 for g in groups])
+    result = inner_validation_split_with_both_classes(labels, groups, val_fraction=0.3, max_seeds=50)
+    assert result is not None
+    train_idx, val_idx = result
+    assert len(np.unique(labels[train_idx])) == 2
+    assert len(np.unique(labels[val_idx])) == 2
+
+
+def test_inner_split_with_both_classes_returns_none_when_impossible():
+    # Only ONE group has any positives at all -- no split can put a
+    # positive on both sides no matter how many seeds are tried.
+    groups = np.array([f"g{i}" for i in range(5) for _ in range(3)])
+    labels = np.array([1 if g == "g0" else 0 for g in groups])
+    result = inner_validation_split_with_both_classes(labels, groups, val_fraction=0.3, max_seeds=20)
+    assert result is None
 
 
 def test_threshold_selected_on_validation_then_applied_frozen_to_test():

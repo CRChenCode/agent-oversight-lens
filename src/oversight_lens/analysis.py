@@ -149,6 +149,26 @@ def inner_validation_split(groups: np.ndarray, val_fraction: float = 0.3, seed: 
     return np.where(~val_mask)[0], np.where(val_mask)[0]
 
 
+def inner_validation_split_with_both_classes(
+    labels: np.ndarray, groups: np.ndarray, val_fraction: float = 0.3, max_seeds: int = 20
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Like `inner_validation_split`, but tries multiple seeds until BOTH
+    inner-train and inner-validation have at least one positive and one
+    negative. A split where inner-validation has only one class makes
+    `select_threshold_for_target_fpr` silently return an unusable
+    threshold (inf) with no error -- every monitor would then look like
+    it "never fires" for that fold, not because of a real result but
+    because of a degenerate validation split. Returns `None` (never a
+    fake split) if no seed within `max_seeds` works, so the caller can
+    skip that outer fold with a clear, loggable reason instead of
+    quietly producing zeros."""
+    for seed in range(max_seeds):
+        train_idx, val_idx = inner_validation_split(groups, val_fraction=val_fraction, seed=seed)
+        if len(np.unique(labels[train_idx])) == 2 and len(np.unique(labels[val_idx])) == 2:
+            return train_idx, val_idx
+    return None
+
+
 def bootstrap_ci_clustered(
     labels: np.ndarray,
     scores: np.ndarray,

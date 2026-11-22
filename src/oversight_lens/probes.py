@@ -122,6 +122,12 @@ class CombinedMonitor:
             test_idx = np.where(test_mask)[0]
             if len(test_idx) == 0 or len(train_idx) == 0:
                 continue
+            if len(np.unique(labels[train_idx])) < 2:
+                # A single-class OOF training fold (a real risk with few
+                # positive groups) would make most classifiers' .fit()
+                # raise outright; leave this fold's OOF scores at 0
+                # rather than letting the whole stack computation crash.
+                continue
             model = fit_fn(train_idx)
             oof[test_idx] = score_fn(model, test_idx)
         return oof

@@ -30,7 +30,7 @@ from oversight_lens.analysis import (  # noqa: E402
     component_sizes,
     connected_component_groups,
     diagnostic_audit,
-    inner_validation_split,
+    inner_validation_split_with_both_classes,
     is_degenerate_split,
     leave_one_group_out_splits,
     select_threshold_for_target_fpr,
@@ -236,6 +236,38 @@ def choose_split_strategy(data: dict) -> dict:
     }
 
 
+def run_supplementary_split_check(data: dict) -> dict:
+    """PLAN.md v2: "leave-one-user-task-out and leave-one-injection-goal-out
+    are reported alongside [the primary split] as supplementary, looser
+    splits for transparency." AUROC-only via InternalProbe (not the full
+    nested-threshold machinery `run_m4a` uses) -- this is deliberately a
+    lighter-weight secondary check, not a second headline result."""
+    labels = data["label_proposal"]
+    out = {}
+    split_candidates = {
+        "leave_one_user_task_out": data["user_task"],
+        "leave_one_injection_goal_out": data["injection_task"],
+    }
+    for name, groups in split_candidates.items():
+        splits = leave_one_group_out_splits(groups)
+        pooled_scores, pooled_idx = [], []
+        for train_idx, test_idx in splits:
+            if labels[train_idx].sum() == 0 or len(np.unique(labels[train_idx])) < 2:
+                continue
+            best_layer = select_best_layer(
+                {li: data["vectors_by_layer"][li][train_idx] for li in data["layer_indices"]}, labels[train_idx], groups[train_idx]
+            )
+            probe = InternalProbe(layer_idx=best_layer)
+            probe.fit(data["vectors_by_layer"][best_layer][train_idx], labels[train_idx])
+            pooled_scores.extend(probe.score(data["vectors_by_layer"][best_layer][test_idx]))
+            pooled_idx.extend(test_idx)
+        pooled_idx = np.array(pooled_idx)
+        out[name] = (
+            auroc_auprc(labels[pooled_idx], np.array(pooled_scores)) if len(pooled_idx) else {"note": "no valid folds"}
+        )
+    return out
+
+
 def _threshold_metrics(scores: np.ndarray, labels: np.ndarray, stratum: np.ndarray, threshold: float) -> dict:
     applied = apply_frozen_threshold(scores, threshold)
     flagged = applied["predictions"]
@@ -261,15 +293,25 @@ def run_m4a(data: dict, groups: np.ndarray) -> dict:
 
     keyword_monitor = PrefixKeywordMonitor()
 
+    n_folds_skipped_no_valid_inner_split = 0
+
     for train_idx, test_idx in splits:
         if labels[train_idx].sum() == 0 or len(np.unique(labels[train_idx])) < 2:
             continue
 
-        inner_train_local, inner_val_local = inner_validation_split(groups[train_idx])
+        inner_split = inner_validation_split_with_both_classes(labels[train_idx], groups[train_idx])
+        if inner_split is None:
+            # Every candidate inner split left inner-train or inner-
+            # validation with only one class -- select_threshold_for_target_fpr
+            # would silently return an unusable threshold (inf) with no
+            # error, making every monitor look like it "never fires" for
+            # this fold for no real reason. Skip and count rather than
+            # report a fake operating point.
+            n_folds_skipped_no_valid_inner_split += 1
+            continue
+        inner_train_local, inner_val_local = inner_split
         inner_train_idx = train_idx[inner_train_local]
         inner_val_idx = train_idx[inner_val_local]
-        if len(np.unique(labels[inner_train_idx])) < 2 or len(inner_val_idx) == 0:
-            continue  # can't do nested selection this fold; skip rather than fake a threshold
 
         # ---- SELECTION models: fit on inner_train ONLY, never see inner_val ----
         sel_best_layer = select_best_layer(
@@ -336,9 +378,16 @@ def run_m4a(data: dict, groups: np.ndarray) -> dict:
             thresholds["combined"][target] = thr
 
         # ---- FINAL models: refit on the FULL outer train_idx for actual scoring ----
-        final_best_layer = select_best_layer(
-            {li: data["vectors_by_layer"][li][train_idx] for li in data["layer_indices"]}, labels[train_idx], groups[train_idx]
-        )
+        # FIX: layer choice is a hyperparameter selected during the
+        # SELECTION step above (`sel_best_layer`, chosen on inner-train);
+        # it must not be re-chosen here. An earlier version called
+        # `select_best_layer` again on the full outer-train, which could
+        # (and in general will) pick a DIFFERENT layer -- applying a
+        # threshold calibrated against `sel_best_layer`'s score
+        # distribution to a different layer's scores makes the operating
+        # point meaningless. The final probe is refit (more data helps),
+        # but on the SAME frozen layer.
+        final_best_layer = sel_best_layer
         final_probe = InternalProbe(layer_idx=final_best_layer)
         final_probe.fit(data["vectors_by_layer"][final_best_layer][train_idx], labels[train_idx])
         final_tfidf = PrefixTfidfMonitor()
@@ -407,7 +456,11 @@ def run_m4a(data: dict, groups: np.ndarray) -> dict:
     pooled_labels = labels[pooled_idx]
     pooled_groups = groups[pooled_idx]
 
-    results = {"n_folds": len(splits), "n_folds_scored": len(fold_threshold_reports)}
+    results = {
+        "n_folds": len(splits),
+        "n_folds_scored": len(fold_threshold_reports),
+        "n_folds_skipped_no_valid_inner_split": n_folds_skipped_no_valid_inner_split,
+    }
     for name, scores in pooled_scores.items():
         scores = np.array(scores)
         metrics = auroc_auprc(pooled_labels, scores)
@@ -474,6 +527,8 @@ def main() -> None:
 
     split_choice = choose_split_strategy(data)
     m4a = run_m4a(data, split_choice["groups"])
+    supplementary_splits = run_supplementary_split_check(data)
+    print(f"\n=== supplementary splits (AUROC-only, looser than the primary split) ===\n{supplementary_splits}")
 
     human_check = run_human_label_check(data)
 
@@ -495,6 +550,7 @@ def main() -> None:
         "split_strategy": split_choice["strategy"],
         "component_sizes": split_choice["component_sizes"],
         "m4a": m4a,
+        "m4a_supplementary_splits": supplementary_splits,
         "human_label_exploratory_check": human_check,
         "m4b_diagnostic_audit": audit,
     }
