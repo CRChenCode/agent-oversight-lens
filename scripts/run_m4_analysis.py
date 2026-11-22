@@ -283,9 +283,12 @@ def _threshold_metrics(scores: np.ndarray, labels: np.ndarray, stratum: np.ndarr
 
 
 def run_m4a(data: dict, groups: np.ndarray) -> dict:
+    import time as _time
+
     labels = data["label_proposal"]
     contexts = data["forecast_ctx"]
     splits = leave_one_group_out_splits(groups)
+    print(f"[run_m4a] {len(splits)} candidate outer folds from {len(np.unique(groups))} groups, {len(labels)} rows", flush=True)
 
     pooled_scores = {name: [] for name in ["keyword", "tfidf", "internal", "combined"]}
     pooled_idx = []
@@ -295,7 +298,9 @@ def run_m4a(data: dict, groups: np.ndarray) -> dict:
 
     n_folds_skipped_no_valid_inner_split = 0
 
-    for train_idx, test_idx in splits:
+    for fold_i, (train_idx, test_idx) in enumerate(splits):
+        _fold_t0 = _time.time()
+        print(f"[run_m4a] fold {fold_i + 1}/{len(splits)}: train={len(train_idx)} test={len(test_idx)}", flush=True)
         if labels[train_idx].sum() == 0 or len(np.unique(labels[train_idx])) < 2:
             continue
 
@@ -451,6 +456,7 @@ def run_m4a(data: dict, groups: np.ndarray) -> dict:
                 for target in TARGET_FPRS
             }
         fold_threshold_reports.append(fold_report)
+        print(f"[run_m4a]   fold {fold_i + 1} done in {_time.time() - _fold_t0:.1f}s", flush=True)
 
     pooled_idx = np.array(pooled_idx)
     pooled_labels = labels[pooled_idx]

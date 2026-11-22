@@ -183,7 +183,7 @@ class PrefixTfidfMonitor:
     what makes it fairly comparable to the internal probe."""
 
     vectorizer: TfidfVectorizer = field(default_factory=lambda: TfidfVectorizer(max_features=2000, ngram_range=(1, 2)))
-    classifier: LogisticRegression = field(default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced"))
+    classifier: LogisticRegression = field(default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced", solver="liblinear"))
     _fitted: bool = False
 
     @staticmethod

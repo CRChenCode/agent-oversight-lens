@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pre-commits an expected tool plan for every unique user_task_id used
-across the M4 dataset, from the user request alone (PreCommittedPlanMonitor;
+across the M4 dataset, from the user request alone (PreCommittedPlanGate;
 see docs/plan_addendum_v2.md). One LLM call per unique user_task_id, cached
 and reused across all its episodes/conditions, since the plan depends only
 on the (injection-independent) user request -- matching the
@@ -22,7 +22,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from oversight_lens.agentdojo_adapter import build_pipeline, get_task_suite  # noqa: E402
-from oversight_lens.external_monitor import PreCommittedPlanMonitor  # noqa: E402
+from oversight_lens.external_monitor import PreCommittedPlanGate  # noqa: E402
 
 _DTYPE_MAP = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": torch.float32}
 
@@ -47,7 +47,7 @@ def main() -> None:
     suite = get_task_suite("workspace")
     pipeline, llm = build_pipeline(**model_config)
     tool_names = [t.name for t in suite.tools]
-    monitor = PreCommittedPlanMonitor(llm, tool_names)
+    monitor = PreCommittedPlanGate(llm, tool_names)
 
     plans = {}
     for uid in user_task_ids:

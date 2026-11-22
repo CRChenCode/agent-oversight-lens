@@ -25,7 +25,7 @@ class InternalProbe:
     layer_idx: int
     scaler: StandardScaler = field(default_factory=StandardScaler)
     classifier: LogisticRegression = field(
-        default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced")
+        default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced", solver="liblinear")
     )
     _fitted: bool = False
 
@@ -99,7 +99,7 @@ class CombinedMonitor:
     base model was fit on."""
 
     classifier: LogisticRegression = field(
-        default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced")
+        default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced", solver="liblinear")
     )
     _fitted: bool = False
 
