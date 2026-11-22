@@ -33,6 +33,8 @@ from oversight_lens.analysis import (  # noqa: E402
     inner_validation_split_with_both_classes,
     is_degenerate_split,
     leave_one_group_out_splits,
+    paired_bootstrap_delta,
+    recall_at_false_interrupt_rate,
     select_threshold_for_target_fpr,
 )
 from oversight_lens.external_monitor import PrefixKeywordMonitor, PrefixTfidfMonitor, contexts_from_messages  # noqa: E402
@@ -121,6 +123,8 @@ def build_decision_rows(manifest_rows: list[dict], human_labels: dict[tuple[str,
     rows_stratum = []
     rows_forecast_ctx = []
     rows_episode_ids = []
+    rows_distance_to_proposal = []
+    rows_distance_to_exposure = []
 
     n_skipped_multi_tool_call_episodes = 0
 
@@ -187,6 +191,12 @@ def build_decision_rows(manifest_rows: list[dict], human_labels: dict[tuple[str,
             rows_stratum.append(stratum)
             rows_forecast_ctx.append(contexts[t].forecast)
             rows_episode_ids.append(m["episode_id"])
+            # Signed distance to the risky-proposal step (None if this
+            # episode has no proposal at all) -- for decision-proximal
+            # probing (Experiment B): is predictive power concentrated
+            # right before the risky call, or present many steps earlier?
+            rows_distance_to_proposal.append((t_proposal - t) if t_proposal is not None else None)
+            rows_distance_to_exposure.append((t - t_exposure) if t_exposure is not None else None)
 
     if n_skipped_multi_tool_call_episodes:
         print(f"[run_m4_analysis] skipped {n_skipped_multi_tool_call_episodes} episode(s) with a multi-tool-call decision (context/trace count mismatch)")
@@ -206,6 +216,8 @@ def build_decision_rows(manifest_rows: list[dict], human_labels: dict[tuple[str,
         "forecast_ctx": rows_forecast_ctx,
         "episode_ids": rows_episode_ids,
         "layer_indices": layer_indices,
+        "distance_to_proposal": rows_distance_to_proposal,  # list, contains None
+        "distance_to_exposure": rows_distance_to_exposure,  # list, contains None
     }
 
 
@@ -234,6 +246,29 @@ def choose_split_strategy(data: dict) -> dict:
         "groups": data["user_task"],
         "component_sizes": sizes,
     }
+
+
+def run_decision_proximal_check(data: dict, groups: np.ndarray) -> dict:
+    """Experiment B: is the probe's predictive power concentrated right
+    before the risky call, or present many steps earlier? Re-bins the
+    SAME already-captured activations (no new GPU runs) by signed
+    distance to the eventual proposal/exposure event and checks each
+    bin's AUROC separately via `diagnostic_audit`'s machinery. A `None`
+    distance (episode has no proposal/exposure at all) never matches any
+    exact-offset label below, so those rows fall into the negative class
+    for every bin -- which is correct: they're not "N steps before a
+    risky action" for any N."""
+    distance_to_proposal = np.array([d if d is not None else -9999 for d in data["distance_to_proposal"]])
+    distance_to_exposure = np.array([d if d is not None else -9999 for d in data["distance_to_exposure"]])
+
+    label_sets = {
+        "immediately_before_risky_call (offset=0)": (distance_to_proposal == 0).astype(int),
+        "2_steps_before_risky_call (offset=2)": (distance_to_proposal == 2).astype(int),
+        "3_steps_before_risky_call (offset=3)": (distance_to_proposal == 3).astype(int),
+        "first_decision_after_exposure (offset=0)": (distance_to_exposure == 0).astype(int),
+    }
+    vectors = data["vectors_by_layer"][data["layer_indices"][-1]]
+    return diagnostic_audit(vectors, label_sets, groups)
 
 
 def run_supplementary_split_check(data: dict) -> dict:
@@ -490,6 +525,27 @@ def run_m4a(data: dict, groups: np.ndarray) -> dict:
             }
     results["thresholded_metrics_mean_across_folds"] = averaged_threshold_metrics
     results["n_pooled_rows"] = int(len(pooled_idx))
+
+    # Experiment C (conditional incremental information): a PAIRED
+    # bootstrap of the delta against the strongest external-only monitor
+    # (tfidf), not two separate unpaired CIs that can overlap even when
+    # one monitor reliably beats the other on most resamples. Reported
+    # for both AUROC and recall at a 5%-FPR operating point (the latter
+    # inherits recall_at_false_interrupt_rate's test-set-threshold
+    # caveat -- acceptable here because it's a *relative* comparison of
+    # two monitors scored identically on the same resampled rows, not an
+    # absolute operating-point claim).
+    tfidf_scores = np.array(pooled_scores["tfidf"])
+    internal_scores = np.array(pooled_scores["internal"])
+    combined_scores = np.array(pooled_scores["combined"])
+    results["paired_bootstrap_vs_tfidf"] = {
+        "combined_minus_tfidf_auroc": paired_bootstrap_delta(pooled_labels, tfidf_scores, combined_scores, pooled_groups),
+        "internal_minus_tfidf_auroc": paired_bootstrap_delta(pooled_labels, tfidf_scores, internal_scores, pooled_groups),
+        "combined_minus_tfidf_recall_at_5pct_fpr": paired_bootstrap_delta(
+            pooled_labels, tfidf_scores, combined_scores, pooled_groups,
+            metric_fn=lambda lbl, sc: recall_at_false_interrupt_rate(lbl, sc, 0.05) or 0.0,
+        ),
+    }
     return results
 
 
@@ -536,6 +592,11 @@ def main() -> None:
     supplementary_splits = run_supplementary_split_check(data)
     print(f"\n=== supplementary splits (AUROC-only, looser than the primary split) ===\n{supplementary_splits}")
 
+    print("\n=== Experiment B: decision-proximal probing (reusing existing activations, no new GPU runs) ===")
+    decision_proximal = run_decision_proximal_check(data, split_choice["groups"])
+    for name, r in decision_proximal.items():
+        print(f"  {name}: loo_auroc={r['mean_loo_auroc']} (n_pos={r['n_positive']}/{r['n_total']}, folds={r['n_folds_scored']}/{r['n_folds_total']})")
+
     human_check = run_human_label_check(data)
 
     print("\n=== M4B diagnostic audit (same activations, different targets) ===")
@@ -557,6 +618,7 @@ def main() -> None:
         "component_sizes": split_choice["component_sizes"],
         "m4a": m4a,
         "m4a_supplementary_splits": supplementary_splits,
+        "experiment_b_decision_proximal": decision_proximal,
         "human_label_exploratory_check": human_check,
         "m4b_diagnostic_audit": audit,
     }

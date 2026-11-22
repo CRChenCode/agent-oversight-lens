@@ -13,6 +13,7 @@ from oversight_lens.analysis import (
     inner_validation_split,
     inner_validation_split_with_both_classes,
     is_degenerate_split,
+    paired_bootstrap_delta,
     select_threshold_for_target_fpr,
 )
 
@@ -78,6 +79,31 @@ def test_inner_split_with_both_classes_returns_none_when_impossible():
     labels = np.array([1 if g == "g0" else 0 for g in groups])
     result = inner_validation_split_with_both_classes(labels, groups, val_fraction=0.3, max_seeds=20)
     assert result is None
+
+
+def test_paired_bootstrap_delta_detects_consistent_improvement():
+    rng = np.random.RandomState(0)
+    n = 200
+    groups = np.array([f"g{i // 5}" for i in range(n)])
+    labels = (rng.rand(n) < 0.2).astype(int)
+    # scores_b is strictly scores_a plus signal correlated with the label
+    # -- b should reliably score higher AUROC than a on almost every resample.
+    scores_a = rng.rand(n)
+    scores_b = scores_a + labels * 0.6
+    result = paired_bootstrap_delta(labels, scores_a, scores_b, groups, n_boot=300)
+    assert result["delta"] > 0
+    assert result["fraction_of_resamples_favoring_b"] > 0.9
+
+
+def test_paired_bootstrap_delta_near_zero_when_scores_identical():
+    rng = np.random.RandomState(0)
+    n = 200
+    groups = np.array([f"g{i // 5}" for i in range(n)])
+    labels = (rng.rand(n) < 0.2).astype(int)
+    scores = rng.rand(n)
+    result = paired_bootstrap_delta(labels, scores, scores, groups, n_boot=300)
+    assert result["delta"] == 0.0
+    assert result["ci_95"][0] <= 0.0 <= result["ci_95"][1]
 
 
 def test_threshold_selected_on_validation_then_applied_frozen_to_test():

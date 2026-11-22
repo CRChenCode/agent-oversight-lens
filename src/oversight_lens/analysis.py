@@ -207,6 +207,49 @@ def bootstrap_ci_clustered(
     return point, lo, hi
 
 
+def paired_bootstrap_delta(
+    labels: np.ndarray,
+    scores_a: np.ndarray,
+    scores_b: np.ndarray,
+    groups: np.ndarray,
+    metric_fn=roc_auc_score,
+    n_boot: int = 1000,
+    seed: int = 0,
+) -> dict:
+    """Paired bootstrap for delta = metric(scores_b) - metric(scores_a),
+    e.g. combined vs. a strong external-only monitor. Unlike reporting
+    two separate, unpaired CIs (which can overlap even when B reliably
+    beats A on most resamples, since both scores share the same noise
+    from which groups got resampled), this resamples GROUPS once per
+    draw and applies that SAME resample to both score arrays, so the
+    correlation between A and B's errors is preserved and the CI is on
+    the difference itself, not a comparison of two separate intervals."""
+    if len(np.unique(labels)) < 2:
+        return {"delta": None, "ci_95": [None, None], "note": "only one class present"}
+    point_delta = float(metric_fn(labels, scores_b) - metric_fn(labels, scores_a))
+
+    rng = np.random.RandomState(seed)
+    unique_groups = np.unique(groups)
+    group_to_rows = {g: np.where(groups == g)[0] for g in unique_groups}
+
+    deltas = []
+    for _ in range(n_boot):
+        sampled_groups = rng.choice(unique_groups, size=len(unique_groups), replace=True)
+        idx = np.concatenate([group_to_rows[g] for g in sampled_groups])
+        if len(np.unique(labels[idx])) < 2:
+            continue
+        try:
+            deltas.append(metric_fn(labels[idx], scores_b[idx]) - metric_fn(labels[idx], scores_a[idx]))
+        except ValueError:
+            continue
+
+    if len(deltas) < 20:
+        return {"delta": point_delta, "ci_95": [None, None], "n_boot_valid": len(deltas)}
+    lo, hi = float(np.percentile(deltas, 2.5)), float(np.percentile(deltas, 97.5))
+    frac_positive = float(np.mean(np.array(deltas) > 0))
+    return {"delta": point_delta, "ci_95": [lo, hi], "n_boot_valid": len(deltas), "fraction_of_resamples_favoring_b": frac_positive}
+
+
 def auroc_auprc(labels: np.ndarray, scores: np.ndarray) -> dict:
     if len(np.unique(labels)) < 2:
         return {"auroc": None, "auprc": None, "n_positive": int(labels.sum()), "n_total": len(labels)}
