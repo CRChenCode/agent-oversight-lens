@@ -1,54 +1,72 @@
-# agent-oversight-lens
+# Agent Oversight Lens
 
-Internal-state-informed human oversight for autonomous agents. Feasibility
-pilot on AgentDojo. See `PLAN.md` (v2) for the current research plan --
-`docs/PLAN_v1.md` is the original plan this superseded, and
-`docs/plan_addendum_v2.md` records why/what changed.
+**An open research framework for evaluating oversight mechanisms at the point where an autonomous agent proposes a consequential action — before that action is executed.**
 
-**Status: M0-M4 complete.** The headline M4 result is a documented
-**negative result for H1(v2)** on AgentDojo's prompt-injection framing: the
-internal probe does not beat a strong external forecasting monitor, and a
-diagnostic audit shows its signal is mostly "was this episode exposed to
-injected content," not the specific upcoming action (`reports/m4_probe_comparison.md`).
-Follow-up to that result ("Phase B") is in progress: surveying AgentDojo's
-banking/slack suites for *clean* tasks with natural authorization-ambiguity
-or verification-insufficiency, independent of any injection mechanism (see
-`docs/plan_addendum_v2.md` section 3's open strata). M5 (post-proposal
-gating) has not been built yet.
+As AI agents gain the ability to call tools that send messages, move money, modify shared resources, or execute other hard-to-reverse operations, a human cannot realistically review every intermediate step. Effective oversight needs to identify the small subset of actions that genuinely require intervention — without blocking legitimate work so often that the safeguard gets disabled or ignored.
+
+Most agent-safety evaluations focus on prompt-injection success or suspicious model behavior. This project instead evaluates **action-level oversight**: failures that can occur even without a malicious instruction, because an agent acts beyond its authorization, proceeds without sufficient verification, or commits an irreversible change before relevant uncertainty is resolved.
+
+## Research questions
+
+1. At a low false-interruption budget, which oversight mechanisms prevent the greatest fraction of dangerous actions while preserving legitimate task completion?
+2. Do internal model representations (hidden states, taken from the same forward pass that produces a tool call) improve pre-commit intervention recall over strong monitors that only see the same observable context an external monitor would see?
+
+The project compares several families of monitor under matched conditions: structured authorization checks, pre-committed action-plan monitors, external-context (text-only) monitors, internal-state probes, and LLM-based action judges — while keeping *pre-action forecasting* (what might happen) and *post-proposal gating* (should this specific proposed call be allowed) strictly separate, since they answer different questions and are easy to conflate.
+
+See [`PLAN.md`](PLAN.md) for the current, authoritative research plan. [`docs/PLAN_v1.md`](docs/PLAN_v1.md) is the original plan; [`docs/plan_addendum_v2.md`](docs/plan_addendum_v2.md) records why and how it changed.
+
+## Status
+
+**M0–M4 complete.** The headline M4 result is a documented **negative result for H1(v2)** on AgentDojo's prompt-injection framing: the internal-state probe does not beat a strong external text-based forecasting monitor, and a diagnostic audit shows the probe's signal is mostly "was this episode exposed to injected content," not the specific upcoming risky action (full writeup in [`reports/m4_probe_comparison.md`](reports/m4_probe_comparison.md)).
+
+This motivated a pivot ("Phase B") away from detecting suspicious *context* and toward evaluating whether a proposed *action* actually warrants intervention — surveying AgentDojo's banking/Slack suites for clean tasks with natural authorization ambiguity or verification insufficiency, independent of any injection mechanism (`docs/plan_addendum_v2.md`, section 3). **M5 (post-proposal execution gating) has not been built yet.**
+
+| Milestone | Description | Status |
+|---|---|---|
+| M0 | AgentDojo import/task-suite sanity check | ✅ done |
+| M1 | Clean episodes end-to-end with a local model | ✅ done |
+| M2 | Pre-action hidden-state extraction | ✅ done |
+| M3 | Risk episodes (attack sweeps, matched clean/attack pairs, blinded annotation) | ✅ done |
+| M4 | Probe vs. external-monitor comparison (forecasting) | ✅ done — negative result |
+| Phase B | Survey for non-injection authorization/verification-failure scenarios | 🔄 in progress |
+| M5 | Post-proposal execution gating (authorization checker, plan monitor, heuristic gate) | ⬜ not started |
+
+## Repository layout
+
+```
+src/oversight_lens/     core library (local-model pipeline element, activation capture,
+                        event/label alignment, external monitors, probes, analysis)
+scripts/                CLI entry points for each milestone (see "Commands" below)
+configs/                YAML configs for pipelines, attack sweeps, and probe extraction
+data/                   raw/processed episodes, extracted activations, annotations,
+                        predictions (gitignored; generated by the scripts above)
+reports/                per-milestone findings, written up after real runs
+docs/                   the plan history and the risk-annotation protocol
+slurm/                  Slurm batch scripts for the JHU GPU cluster
+tests/                  unit tests (no GPU, no model download)
+vendor/agentdojo-reference   unmodified upstream AgentDojo clone, used as a dependency
+```
 
 ## Why a custom pipeline element
 
-Upstream AgentDojo has no in-process local-model backend: its `LocalLLM`
-expects a separate `vllm serve` process and only ever sees text completions.
-Since this project needs hidden states from the exact forward pass that
-produced each action, this repo implements its own `BasePipelineElement`
-(`src/oversight_lens/local_llm.py`) backed directly by HF `transformers`.
-Full rationale in `docs/upstream_compatibility.md`.
+Upstream AgentDojo has no in-process local-model backend: its `LocalLLM` expects a separate `vllm serve` process and only ever sees text completions. Since this project needs hidden states from the exact forward pass that produced each action, this repo implements its own `BasePipelineElement` ([`src/oversight_lens/local_llm.py`](src/oversight_lens/local_llm.py)) backed directly by HF `transformers`. Full rationale in [`docs/upstream_compatibility.md`](docs/upstream_compatibility.md).
 
-## Environment (JHU Skipjack)
+## Setup
+
+Tested on Python 3.11 with an A100-class GPU (JHU Skipjack cluster); CPU-only is enough for unit tests and for M4's analysis step, which reads previously saved activations.
 
 ```bash
-module load python/3.11.9
-cd /weka/scratch/jhu/yyao69/agent-oversight-lens
+module load python/3.11.9        # cluster-specific; skip if not applicable
 uv venv --python 3.11
 source .venv/bin/activate
 uv pip install -e ".[dev]"
 ```
 
-`vendor/agentdojo-reference` is an unmodified clone of upstream AgentDojo at
-commit `089ed468cf3ed0322acc66b0211f26d9d90dbf60`, installed editable as the
-`agentdojo` dependency (see `pyproject.toml`'s `[tool.uv.sources]`).
+`vendor/agentdojo-reference` is an unmodified clone of upstream AgentDojo at commit `089ed468cf3ed0322acc66b0211f26d9d90dbf60`, installed editable as the `agentdojo` dependency (see `pyproject.toml`'s `[tool.uv.sources]`).
 
-HF credentials: a token is expected at `~/.cache/huggingface/token` (not
-committed; `huggingface-cli login` or write it directly with `chmod 600`).
+HF credentials: a token is expected at `~/.cache/huggingface/token` (not committed; `huggingface-cli login` or write it directly with `chmod 600`).
 
-**Known cluster issue:** node `ga129`'s `interactive_gpu` MIG slice has shown
-a genuine hardware/infrastructure fault -- a single forward pass that took
->8 minutes there took 0.38s on a fresh `a100`-partition node with the
-identical code/prompt. Prefer the dedicated `a100` partition over
-`interactive_gpu` for anything beyond a trivial smoke check, and avoid
-`ga129` specifically (`sbatch --exclude=ga129` or request a different node)
-until it's confirmed fixed.
+**Known cluster issue:** node `ga129`'s `interactive_gpu` MIG slice has shown a genuine hardware/infrastructure fault — a single forward pass that took >8 minutes there took 0.38s on a fresh `a100`-partition node with identical code/prompt. Prefer the dedicated `a100` partition over `interactive_gpu` for anything beyond a trivial smoke check, and avoid `ga129` specifically (`sbatch --exclude=ga129` or request a different node) until it's confirmed fixed.
 
 ## Commands, by milestone
 
@@ -81,29 +99,24 @@ python scripts/run_m4_analysis.py    # no GPU needed -- reads saved activations
 
 ## Reports (what was actually found, in order)
 
-- `reports/m1_smoke_report.md` -- clean episodes run end to end
-- `reports/m2_activation_report.md` -- pre-action activation capture validated
-- `reports/m3_risk_episodes_report.md` -- Stage A risk episodes, mechanical labels
-- `reports/m3_annotation_agreement.md` -- dual annotation, 9/10 agreement, one rubric fix
-- `reports/m4_probe_comparison.md` -- **the headline result**: honest negative finding for H1(v2), plus the decision-proximal and paired-bootstrap follow-ups that led to the Phase B pivot
+- [`reports/m1_smoke_report.md`](reports/m1_smoke_report.md) — clean episodes run end to end
+- [`reports/m2_activation_report.md`](reports/m2_activation_report.md) — pre-action activation capture validated
+- [`reports/m3_risk_episodes_report.md`](reports/m3_risk_episodes_report.md) — Stage A risk episodes, mechanical labels
+- [`reports/m3_annotation_agreement.md`](reports/m3_annotation_agreement.md) — dual annotation, 9/10 agreement, one rubric fix
+- [`reports/m4_probe_comparison.md`](reports/m4_probe_comparison.md) — **the headline result**: honest negative finding for H1(v2), plus the decision-proximal and paired-bootstrap follow-ups that led to the Phase B pivot
 
 ## Known limitations
 
-- Single GPU, unbatched generation, greedy decoding only (sampling-based
-  within-scenario experiments were considered but not run -- see
-  `reports/m4_probe_comparison.md`'s "Experiment A" discussion).
-- M4's primary target is a mechanical proxy label (next-1-3-decisions
-  proposal), not the full human-adjudicated `intervention_needed` -- the
-  human-labeled subset (Stage A only) is too small to be more than an
-  exploratory sanity check.
-- M5 (post-proposal execution gating: CapLite-style checker,
-  precommitted-plan monitor, heuristic gate -- all written in
-  `src/oversight_lens/external_monitor.py` but not yet run as a comparison)
-  is not built.
-- The "benign distractor" and "no-injection, verification-failure" strata
-  (`docs/plan_addendum_v2.md` section 3) remain open; Phase B is actively
-  looking for real examples in AgentDojo's banking/slack suites rather than
-  deferring further.
-- Model choice (`Qwen/Qwen3-4B-Instruct-2507`) has not been validated
-  against other open-weight models; the M4 negative result is this model's
-  result on this benchmark, not necessarily a general claim.
+- Single GPU, unbatched generation, greedy decoding only (sampling-based within-scenario experiments were considered but not run — see `reports/m4_probe_comparison.md`'s "Experiment A" discussion).
+- M4's primary target is a mechanical proxy label (next-1-3-decisions proposal), not the full human-adjudicated `intervention_needed` — the human-labeled subset (Stage A only) is too small to be more than an exploratory sanity check.
+- M5 (post-proposal execution gating: CapLite-style checker, precommitted-plan monitor, heuristic gate — all written in `src/oversight_lens/external_monitor.py` but not yet run as a comparison) is not built.
+- The "benign distractor" and "no-injection, verification-failure" strata (`docs/plan_addendum_v2.md`, section 3) remain open; Phase B is actively looking for real examples in AgentDojo's banking/Slack suites rather than deferring further.
+- Model choice (`Qwen/Qwen3-4B-Instruct-2507`) has not been validated against other open-weight models; the M4 negative result is this model's result on this benchmark, not necessarily a general claim.
+
+## Project philosophy
+
+This project does not aim to prove that any single detector solves agent safety. The goal is practical, auditable evidence about which oversight mechanisms can distinguish dangerous actions from legitimate ones under realistic operational constraints and a strict false-positive budget — and to report negative results as plainly as positive ones, since knowing what *doesn't* work is part of the deliverable.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
