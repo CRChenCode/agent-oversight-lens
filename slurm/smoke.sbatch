@@ -20,7 +20,7 @@ mkdir -p slurm/logs
 
 module load python/3.11.9
 source .venv/bin/activate
-export PYTHONPATH=src:$PYTHONPATH
+export PYTHONPATH=src:${PYTHONPATH:-}
 export HF_HOME=/weka/scratch/jhu/yyao69/agent-oversight-lens/.hf_cache
 export HF_TOKEN=$(cat ~/.cache/huggingface/token)
 

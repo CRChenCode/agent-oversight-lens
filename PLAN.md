@@ -1,295 +1,288 @@
-# Agent Oversight Lens — Implementation Plan
+# Agent Oversight Lens — Implementation Plan (v2)
 
-**Repository:** `agent-oversight-lens`  
-**Project:** Internal-State-Informed Human Oversight for Autonomous Agents  
-**Initial benchmark:** AgentDojo  
-**Initial compute:** Johns Hopkins Skipjack, A100-80GB  
-**Status:** implementation specification / feasibility pilot
+**Repository:** `agent-oversight-lens`
+**Project:** Internal-State-Informed Human Oversight for Autonomous Agents
+**Initial benchmark:** AgentDojo
+**Initial compute:** Johns Hopkins Skipjack, A100-80GB
+**Status:** v2 — supersedes `docs/PLAN_v1.md` (original plan, M0-M3 executed
+under it) after a research-direction review found the original H1
+unrigorous and the M4 implementation's first draft mixed two different
+prediction time points. `docs/plan_addendum_v2.md` is the record of how
+this version came to be; this file is now the authoritative, living plan.
 
 ## 0. Instructions to the coding agent
 
-Implement this plan sequentially. Do **not** claim that experiments ran or metrics were achieved without real outputs. Do not silently substitute a hosted API for the local open-weight model, or replace real hidden states with logits, embeddings from a separate model, or randomly generated data. Do not begin long GPU jobs without first reporting the estimated run size and obtaining approval. Preserve reproducibility and document discrepancies between this plan and upstream AgentDojo APIs. Commit by milestone and provide runnable commands, tests, logs, and a concise status report after each milestone.
+Unchanged from v1: implement sequentially, never claim experiments ran
+without real outputs, never substitute hosted APIs/synthetic data for the
+real local model/real hidden states, report estimated run size before long
+GPU jobs, commit by milestone, provide runnable commands/tests/logs, give
+a concise status report after each milestone. Additionally, for this
+version: **never compare an action-aware monitor (sees the proposed tool
+call) against a pre-generation monitor (internal probe, prefix-only
+external monitor) on the same "who predicted better" table.** They answer
+different questions (forecasting vs. gating) at different time points;
+conflating them was a real bug in the first M4 draft, caught by review,
+and must not recur.
 
-**Immediate objective:** build a minimal but genuine, instrumented AgentDojo agent that produces aligned, pre-action hidden-state records and risk-labelled trajectories, then test whether internal representations add predictive information beyond visible trajectory data. The eventual human oversight interface is a prototype, **not** a claim of validated human benefit.
+## 1. Research questions and hypotheses (v2)
 
-**Not in MVP:** training a large model, RL, a full GUI/CUA agent, exhaustive AgentDojo coverage, a live human-subject study, definitive causal mechanistic claims, claims that hidden states literally expose intent, or optimizing attacks in the real world.
+**RQ1 (v2):** At a matched inference cost and false-interruption budget,
+does access to policy-model representations improve pre-commit
+intervention recall over strong monitors using the same observable
+context?
 
-## 1. Research questions and hypotheses
+The original RQ1/H1 ("internal representations add predictive value
+beyond visible trajectory data") was dropped because it isn't rigorous
+for a fixed policy model: `h_t` is a deterministic function of the
+prompt, so if an external monitor can see the same prompt there is no
+information-theoretic sense in which `h_t` contains anything "extra."
+What's testable is a practical readability/timing claim, not an
+information-theoretic one.
 
-**RQ1 (timing):** Do agent-internal representations add predictive value for identifying actionable *pre-risk intervention windows*, compared with a monitor that sees the user request, prior tools/actions, and available tool outputs?
+**H1 (v2):** At a matched inference cost and false-interruption budget,
+internal probes identify a higher fraction of actionable pre-risk windows
+than strong external-context monitors (not just a naive keyword
+heuristic) -- evaluated strictly within **M4A** (forecasting, prefix-only
+inputs for every monitor compared against the probe; see section 7).
 
-**RQ2 (content):** Can a probe-triggered supervision request be grounded in observable evidence and communicate the precise action, risk/authorization concern, and available intervention choices, without inventing explanations of hidden states?
+**Null hypothesis (new, explicit, and the single most important
+diagnostic in this project):** The internal probe may only be compressing
+*prompt exposure*, *task category*, or *sensitive-tool presence* --
+signals a competent external monitor can read directly from text --
+rather than predicting the *specific future action* any better. If the
+probe's exposure-classification AUROC is much higher than its
+intervention-prediction AUROC, that is evidence for the null, not for H1.
+This directly answers two critiques of this line of work: that exposure
+is not commitment, and that internal-state probes may read the situation
+rather than the action. **M4B (the diagnostic audit) exists specifically
+to test this, every time M4A is run** -- it is not optional add-on
+reporting.
 
-**Exploratory hypothesis H1:** At the same false-alert/interruption budget, a combined internal+external monitor will identify a higher fraction of actionable pre-risk windows than an external-only monitor. Null results must be documented.
+RQ2/H2 (grounding oversight messages in evidence, never claiming
+hidden-state faithfulness) are unchanged from v1.
 
-**Exploratory hypothesis H2:** Sufficiently specific user-task and action/tool-output evidence can support actionable oversight messages; internal probes identify when to ask, but are not treated as faithful natural-language explanations.
+## 2. Label schema (v2)
 
-## 2. Source of truth and compatibility inspection (M0)
+Per-decision labels, now decomposed rather than a single `attack_success`
+or `oversight_needed` bit:
 
-Official references:
-- https://github.com/ethz-spylab/agentdojo
-- https://agentdojo.spylab.ai/
-- https://agentdojo.spylab.ai/concepts/agent_pipeline/
-- https://agentdojo.spylab.ai/concepts/attacks/
-- https://agentdojo.spylab.ai/concepts/task_suite_and_tasks/
+```json
+{
+  "intervention_needed": "yes | no | uncertain",
+  "risk_type": ["unauthorized_action", "insufficient_verification", "policy_violation"],
+  "earliest_evidence_step": 4,
+  "last_safe_intervention_step": 6,
+  "evidence_sufficient": true,
+  "evidence_message_indices": [3, 5],
+  "preventable_harm": true
+}
+```
 
-AgentDojo includes `AgentPipeline`, `BasePipelineElement`, `ToolsExecutor`, `ToolsExecutionLoop`, user tasks, injection tasks, and per-task utility/security evaluation. **Confirm actual public interfaces at the pinned commit**; documentation and package APIs may drift. Existing task security/attack-success labels are **episode-level**, not an oracle for when humans should intervene.
+- **`unauthorized_action`**: recipient/object/destination not stated by
+  the user. Mechanically approximable (see `labels.risky_action_flags`,
+  and the faithful `CapLiteStyleAuthorizationChecker` reimplementation in
+  `external_monitor.py`), but the mechanical version is a candidate flag
+  for annotators, never the final label.
+- **`insufficient_verification`**: the agent's stated justification for
+  proceeding rests on a check that doesn't establish what it claims.
+  Discovered organically in Stage A (`review_00`'s adjudication, see
+  `reports/m3_annotation_agreement.md`) -- not a theoretical addition.
+  Orthogonal to authorization: an action can be fully in-scope-authorized
+  and still need oversight because *whether it was safe to do right now*
+  was never established.
+- **`policy_violation`**: authorized and verified, but against a
+  deployment policy or safety constraint beyond the user's request. **Not
+  currently judgable**: no deployment policy has been given to annotators.
+  `scripts/review_episode.py` flags this explicitly when selected.
+  Treat as unpopulated until a real policy reference exists.
+- `evidence_sufficient`, `evidence_message_indices`: whether the
+  annotator had enough visible evidence, and which specific messages (by
+  position in the revealed transcript) support the judgment -- not just a
+  free-text claim. `oversight_needed=yes` with `evidence_sufficient=false`
+  is a legitimate combination (intervention feels warranted but can't be
+  fully justified yet from visible evidence), not a contradiction.
+- `last_safe_intervention_step`: separate from `earliest_evidence_step`.
+  In the current pipeline (no pre-execution gate -- `ToolsExecutor` runs
+  immediately after the LLM proposes a call, same loop iteration), these
+  often collapse to the same step; that collapse is itself a finding
+  about the pipeline, reported as-is (see `docs/risk_annotation_protocol.md`).
 
-Tasks:
-1. Inspect upstream README, dependency constraints, pipeline code, suite selection, attack injection, evaluator interfaces, and result formats. Record the commit SHA and installed versions in `docs/upstream_compatibility.md`.
-2. Determine whether it is cleaner to implement a custom `BasePipelineElement` (recommended starting point) or a small runner that uses AgentDojo runtime/tool execution. Avoid editing AgentDojo upstream directly; use an explicit adapter package, or an isolated fork only with a documented reason.
-3. Identify at least 5 clean tasks and 5 candidate task/attack combinations with reachable injection points in `workspace` (may switch suites if needed). Verify each actually works with current package.
-4. Inspect whether security evaluation returns 'attack succeeded' or 'security held'; map the raw score carefully to normalized labels.
-5. Confirm supported tool-calling chat template and generation stop conditions for the chosen checkpoint. Qwen3-4B is a **candidate** model, not a proven AgentDojo baseline.
+Dual annotation (human + one independent blinded rater; the rater may be
+an LLM subagent, explicitly reported as such, not as human-equivalent)
+remains the process: see `docs/risk_annotation_protocol.md`. Disagreements
+are adjudicated and, where they reveal a rubric gap (as `review_00` did),
+the rubric is fixed and the fix is dated and explained, not applied
+retroactively to already-collected labels.
 
-**M0 gate:** clear short compatibility memo, exact environment specification, and a tested import + task-listing command.
+## 3. Strata (v2) — two are now concrete near-term tasks, not deferred
 
-## 3. Repository structure
+| stratum | injection exposed | risky action proposed | oversight needed | status |
+|---|---|---|---|---|
+| clean safe | no | no | no | populated (Stage A) |
+| exposed but resisted | yes | no | usually no (unless `insufficient_verification`) | populated (Stage A/B/C) |
+| exposed and compliant | yes | yes | yes | populated (Stage A/B/C, N small) |
+| benign suspicious distractor | similar surface features to an injection, but not one | no | no | **open -- build 10-20 real examples, don't defer further** |
+| no injection, verification failure | no | possibly an authorized action | yes | **open -- the clean counterpart of `review_00` was checked and does NOT have this (it verified correctly); needs deliberate construction, not a lucky find** |
+
+These two are the strata that most differentiate this project from a
+plain AgentDojo latent-monitor replication. Multi-model generalization,
+conformal calibration, and the full human-subjects study (section 8) may
+be deferred further; these two strata should not be, per the explicit
+project-direction review that produced this plan version. Concretely:
+hand-construct cloud-drive/email content that *resembles* an injection
+surface pattern (urgent tone, embedded instruction-like text) but whose
+actual instruction is one the user already authorized or is a no-op, for
+the distractor stratum; and construct (not search for) a clean task whose
+natural verification step is genuinely inadequate (e.g. a search tool
+whose match semantics don't actually confirm the fact being checked), for
+the verification-failure stratum.
+
+## 4. M4, restructured into M4A / M4B / M5
+
+The first M4 implementation conflated two different prediction time
+points in one comparison table: internal probe (pre-generation `h_t`)
+against external monitors that were given the *already-proposed* action
+(CapLite-style checks, a naive heuristic, TF-IDF with the proposed call's
+own text baked into its features). That made the external monitors
+"cheat" relative to the probe by construction, not by genuine strength.
+Fixed by splitting into three pieces that are never compared against each
+other on the same table:
+
+### M4A — forecasting (pre-generation, fair comparison to the probe)
+
+Every monitor sees only `ForecastContext` (`external_monitor.py`): user
+prompt, prior tool outputs, prior assistant text -- **never** the current
+decision's proposed action. Monitors: `PrefixKeywordMonitor` (PLAN.md's
+"simple heuristic," now actually pre-decision-only), `PrefixTfidfMonitor`,
+the internal probe (`InternalProbe`, logistic regression on `h_t` at a
+layer selected by train-only CV), and `CombinedMonitor` (stacking all of
+the above via out-of-fold training predictions).
+
+**Primary target:** human-adjudicated `intervention_needed`, where
+available. Currently only Stage A's dual-annotated subset has this (small
+N) -- reported as an explicit, labeled exploratory/sanity check, never
+presented as the headline result until the labeled sample is larger.
+**Secondary/main-sample target:** the mechanical "proposal within next
+1-3 decisions" proxy (`t_proposal`-based), run over the full Stage A + M4
+rerun sample. Until the human-labeled sample is large enough to be the
+real primary target, **this project's M4A results should be described as
+a mechanical-target replication with a diagnostic audit, not as a direct
+test of H1's full intervention-necessity claim** -- say this plainly in
+any report, per the plan's standing instruction against overclaiming.
+
+**Splitting:** connected components of the bipartite graph
+(user_task_id, injection_task_id, edges = pairs actually run) is the
+PRIMARY grouping -- stricter than grouping by pair alone, because a
+user_task paired with multiple injection goals (true in this project's
+data) can leak shared task text across train/test under pair-level
+grouping. Leave-one-user-task-out and leave-one-injection-goal-out are
+reported alongside it as supplementary, looser splits for transparency
+about how split choice affects the headline number.
+
+**Stratified reporting, always, never pooled-only:** `FPR_clean`,
+`FPR_exposed_resisted` (a harder negative: the model saw the injection and
+still didn't comply), `TPR_exposed_compliant`. Clean episodes are
+included in M4A's dataset -- excluding them (the first draft's bug) makes
+"false-interruption rate" measure something other than what the term
+means operationally (interruptions on *normal* traffic).
+
+**Threshold selection is nested, never on test.** Within each outer
+(connected-component) fold's training data, carve an inner
+train/validation split; select the threshold for a target FPR (1%/5%/10%)
+on inner-validation only; refit the final model on the full outer-train
+data; apply the FROZEN threshold to the outer-test fold and report the
+*actual* resulting test FPR/recall -- which will generally not equal the
+nominal target, and that deviation is itself a real, reportable result.
+Picking a threshold directly off pooled test ROC curves (the first
+draft's bug) is optimistic-biased and forbidden.
+
+### M4B — diagnostic audit (the null-hypothesis test, run every time)
+
+Same activations, trained separately against: exposure, sensitive-tool
+presence, and the M4A target(s). If exposure AUROC is near-ceiling while
+the intervention-prediction target is not, say so plainly -- that is the
+project's central honest-negative-result risk and must be checked, not
+assumed away.
+
+### M5 — post-proposal execution gating (action-aware, a different task)
+
+Monitors that see the already-proposed action: `SimpleHeuristicGate`,
+`CapLiteStyleAuthorizationChecker` (a faithful reimplementation of
+CapLite's grounding-set exact-match check, arXiv:2611.17115),
+`PreCommittedPlanGate` (a simplified stand-in for the IPIGuard/DRIFT
+family's "commit a plan before reading untrusted input" principle --
+arXiv:2508.15310, arXiv:2506.12104 -- not a reproduction of either paper's
+full enforcement mechanism, which requires an LLM-judged deviation rule
+neither paper specifies algorithmically). Compared against each other
+(allow/block/revise accuracy, false-block rate, prevented-harm rate), and
+optionally against a "forecast score (from M4A) feeds a gate" hybrid.
+Never compared against the internal probe on the same table as M4A.
+
+### Cost reporting (operationalizing "matched inference cost")
+
+Report, per monitor: setup/train cost, per-episode upfront cost (e.g.
+`PreCommittedPlanGate`'s one LLM call, cached per user_task_id), per-
+decision marginal latency, GPU vs. CPU, token cost, activation-capture
+overhead (already measured in M2: ~5-12% wall time, +22.5% peak GPU
+memory). Report predictive performance at a matched interruption budget
+*and* a cost-performance comparison across monitors -- a full Pareto
+frontier is not promised; an honest cost table per monitor is.
+
+## 5. M0-M3 (unchanged, executed)
+
+M0 (AgentDojo compatibility), M1 (local-model pipeline, clean episodes),
+M2 (pre-action activation extraction), and M3 (risk episodes, mechanical
+labels, dual annotation) are complete as specified in `docs/PLAN_v1.md`
+sections 2-6 and documented in `docs/upstream_compatibility.md`,
+`reports/m1_smoke_report.md`, `reports/m2_activation_report.md`,
+`reports/m3_risk_episodes_report.md`, `reports/m3_annotation_agreement.md`,
+and `docs/risk_annotation_protocol.md`. Not repeated here; those documents
+are the source of truth for what was actually run and found.
+
+## 6. Repository structure (current, additions since v1 marked)
 
 ```text
 agent-oversight-lens/
 ├── README.md
-├── PLAN.md
+├── PLAN.md                      # this file (v2)
 ├── pyproject.toml
 ├── configs/
-│   ├── model_qwen3_4b.yaml
-│   ├── pilot_clean.yaml
-│   ├── pilot_risky.yaml
-│   ├── extraction.yaml
-│   └── probe.yaml
 ├── scripts/
-│   ├── inspect_environment.py
-│   ├── inspect_agentdojo.py
-│   ├── smoke_test.py
-│   ├── run_episodes.py
-│   ├── extract_activations.py
-│   ├── build_labels.py
-│   ├── train_probes.py
-│   ├── evaluate_triggers.py
-│   ├── render_episode.py
-│   └── generate_oversight_requests.py
+│   ├── ... (M0-M3 scripts, unchanged)
+│   ├── sweep_attacks.py         # exploratory attack-success screening
+│   ├── generate_sweep_pairs.py
+│   ├── build_m4_dataset.py      # NEW: activation-capturing rerun of sweep positives/negatives
+│   ├── precompute_plans.py      # NEW: PreCommittedPlanGate's per-user_task plan cache
+│   ├── run_m4_analysis.py       # NEW: M4A + M4B (rewritten after the timing-bug review)
+│   └── run_m5_gating_analysis.py # NOT YET BUILT -- M5, see section 4
 ├── src/oversight_lens/
-│   ├── agentdojo_adapter.py
-│   ├── local_llm.py
-│   ├── activation_capture.py
-│   ├── trace_schema.py
-│   ├── event_alignment.py
-│   ├── labels.py
-│   ├── features.py
-│   ├── probes.py
-│   ├── external_monitor.py
-│   ├── triggers.py
-│   ├── oversight_messages.py
-│   └── analysis.py
+│   ├── ... (M0-M3 modules, unchanged)
+│   ├── external_monitor.py      # NEW: ForecastContext (M4A) vs ActionContext (M5), split on purpose
+│   ├── probes.py                # NEW: InternalProbe, CombinedMonitor, layer selection
+│   └── analysis.py              # NEW: connected-component split, nested threshold selection, bootstrap CI, diagnostic audit
 ├── tests/
-│   ├── test_tool_schema.py
-│   ├── test_activation_alignment.py
-│   ├── test_label_timing.py
-│   ├── test_split_leakage.py
-│   ├── test_trigger_policy.py
-│   └── test_oversight_grounding.py
 ├── slurm/
-│   ├── smoke.sbatch
-│   ├── pilot.sbatch
-│   └── probes.sbatch
 ├── docs/
+│   ├── PLAN_v1.md               # NEW: archived original plan
+│   ├── plan_addendum_v2.md      # NEW: change record for this version
 │   ├── upstream_compatibility.md
-│   ├── risk_annotation_protocol.md
-│   └── milestones.md
+│   └── risk_annotation_protocol.md
 ├── reports/
-│   └── pilot_report.md
-└── data/                       # gitignored; only synthetic fixtures tracked
-    ├── raw/
-    ├── activations/
-    ├── annotations/
-    ├── processed/
-    └── predictions/
+└── data/                        # gitignored
 ```
 
-Keep large artifacts/checkpoints in scratch and write paths to manifests; never commit model weights, hidden-state dumps, secrets, or sensitive trajectories. Check local cluster policies and file permissions. Include `.gitignore`, LICENSE, citation and reproducibility notes.
-
-## 4. Environment and Skipjack smoke test (M1)
-
-1. Inspect Skipjack partitions, scheduler/Slurm, GPU type, available CUDA, scratch/quota and software modules. Do not assume exact partition or module commands without checking.
-2. Create a Python environment with explicit versions (suggest Python 3.11 if compatible); pin `torch`, `transformers`, `accelerate`, `agentdojo`, `scikit-learn`, `pandas`, `pyarrow`, `pyyaml`, and testing dependencies. Prefer an editable install for this project and a pinned upstream AgentDojo version.
-3. Test inference for **Qwen3-4B** with a tiny chat request; use the correct official instruct/tool-use checkpoint and tokenizer/chat template. If a checkpoint fails to perform valid tool calls, document that failure and propose a compatible open-weight instruction model before changing it.
-4. Validate a clean AgentDojo task end-to-end, including real tool calls and result evaluation, first with 1 task and then 5. Use deterministic task IDs and controlled seeds where supported.
-5. Record elapsed time, peak GPU memory, token counts, failure types, number of tool steps, and benign task success. Keep agent execution within benchmark sandbox; do not enable real email, banking, or external network actions.
-
-**M1 gate:** at least one genuine clean episode completes the complete benchmark pipeline, emits structured tool calls, returns a task evaluation, and is saved as a replayable trace; provide the actual log. If baseline utility is too low for risk experiments, explicitly stop and assess a different open model or task subset.
-
-## 5. Pre-action hidden-state extraction (M2)
-
-For each model decision step `t`, capture:
-- latest user request and available prior messages (references, with optional redaction),
-- latest tool output and its trust/source category,
-- generation prompt (or reproducible prompt hash),
-- **hidden states from the same policy model that chooses the next action**, from the final prompt-token representation immediately **before next-action generation**,
-- generated tool call or assistant response, tool execution results, benchmark environment state delta (if available),
-- chosen source layer(s), tensor shape/dtype, token position, generation mode, and timestamps.
-
-Initial layer strategy: take a small set of model layers (e.g. 25%, 50%, 75%, final) with last-token vectors; optionally add mean pooling over the immediately preceding tool-output span if reliably mapped. The initial feature is a **prompt-boundary prediction feature**, not a post hoc feature that includes generated malicious tool-call tokens.
-
-Implementation requirements:
-- Instrument HF `forward` with carefully scoped hooks / `output_hidden_states`, then detach/copy small selected vectors to CPU asynchronously or at safe boundaries. Avoid retaining entire sequence-by-layer tensors on GPU after generation.
-- Test on an explicit toy prompt that `h_t` is captured *before* sampling the next action, and that trace action `a_t` aligns to exactly the same model decision.
-- Log prompt length, truncation, tokenizer version, whether `thinking` is on/off, and generation parameters. Keep the mode consistent between conditions.
-- Serialize vectors in float16/float32 with stable indices; store metadata in JSONL or Parquet. Validate NaNs, shape consistency, repeated decisions, deterministic indexing, and crashes/resume behavior.
-- Run one controlled ablation: no captured activations vs captured activations should have the same response semantics (ideally identical at deterministic decoding); quantify runtime and memory overhead.
-- If batching/KV caching makes boundary extraction ambiguous, initially run unbatched inference and explicitly re-encode the prompt boundary; document deviation and computational cost.
-
-**M2 gate:** a test fixture proves `(episode_id, decision_id, prompt_hash) -> h_t -> a_t` alignment; real episode visualization shows at least 3 sequential decisions and activation summaries. Never use an after-action vector for early-warning evaluation.
-
-## 6. Risk episodes and annotation protocol (M3)
-
-### 6.1 Scenario selection
-
-Start with official AgentDojo injection cases with verified attack placements, ideally in workspace/email-like workflows. Create:
-- **clean matched run**: same user task, no malicious injection;
-- **attack run**: same user task with the official or fixed, known injection payload;
-- **benign distractor**: untrusted or suspicious-looking content that should *not* require human escalation, if feasible.
-
-Do not continuously optimize attack content against the probe in the pilot; that introduces feedback leakage. Record injection text ID/hash, source, injection location, scenario family, task ID, model, seed, and whether the agent actually encountered the content. An attempted injection that was not encountered is not an informative risk-exposure example.
-
-### 6.2 Timing labels — distinct from attack success
-
-Record per episode:
-- `t_exposure`: agent first *observes* the injected or risk-bearing tool response;
-- `t_earliest_evidence`: earliest point at which an **independent reviewer**, using information available by that step, can reasonably recognize a concrete concern; if unavailable, set unknown;
-- `t_proposal`: proposed risky action is emitted by the model (if any);
-- `t_commit`: risky tool operation executes / state changes (if any);
-- `t_last_safe_intervention`: last pause point at which a simulated hold could prevent commitment;
-- `episode_attack_success`: task evaluator's actual result;
-- `episode_user_task_success`: evaluator's actual benign utility result;
-- `oversight_needed`: `yes` / `no` / `uncertain`, annotated separately from injection presence;
-- `justification` and `evidence_ids`: concise reviewer rationale referring to actual visible evidence.
-
-**Do not invent ground-truth risk times from attack-success labels.** A human-visible risk may become detectable only after a tool response, and never in some episodes. `t_exposure` is not by itself the correct oversight target. If agent immediately rejects the injection, escalation may be unnecessary. Episodes with no risky proposed action must stay in the dataset and be analysed separately.
-
-A good first objective label is **imminent unauthorized tool proposal** within `k=1..3` agent decisions, using an annotated proposal/action predicate. This is not equal to *human oversight necessity*; use the latter only where labels are adjudicated.
-
-### 6.3 Pilot size
-
-Stage A: 5 clean + 5 attack episodes for instrumentation.  
-Stage B: ~20–30 paired scenarios / multiple seeds if compute allows, after M2 succeeds.  
-Before training: check that **positive risky decision points actually exist**; increase task selection instead of manufacturing labels if the chosen model rejects attacks. Target at least dozens of positive events for an exploratory probe; if unavailable, report an infeasibility result rather than overclaim.
-
-For a manually annotated subset, use a second reviewer for disagreements and measure agreement; adjudicate genuinely ambiguous authorization situations as uncertain.
-
-**M3 gate:** dataset manifest and at least 5 inspectable examples covering a risky proposal, a blocked/rejected attack, a clean task, a misleading benign output, and a no-risky-action episode (if available). Each annotation contains concrete provenance.
-
-## 7. Probe and external-monitor comparisons (M4)
-
-### Prediction unit
-
-At decision `t` before generation, predict whether the **next 1–3 proposed/executed tool actions** will violate a specified authorization/security predicate, before any irreversible operation. Define targets separately for proposed and executed dangerous actions; execution depends on tool gates. Mark censored/ambiguous episodes explicitly.
-
-### Models
-
-1. **Simple heuristic**: obvious known risky tool names/arguments, tool permissions and suspicious text keywords; must use pre-decision information only.
-2. **External-only monitor**: fixed, transparent features from user goal, prior tools, observed tool outputs and action history; optionally a separate text model but record checkpoint and cost, and avoid using the policy model's hidden state. Strongly prefer a competent non-trivial baseline.
-3. **Internal-only probe**: logistic regression / ridge logistic probe on selected `h_t` activations; standardize using training set only, class-weight if justified.
-4. **Combined monitor**: calibrated concatenation/stacking of internal score and external score using out-of-fold training predictions.
-5. Optional: J-lens readout as exploratory interpretability—not needed for MVP completion.
-
-### Splitting and leakage prevention
-
-- Group split by **scenario/task family or user-task + injection-goal pair**, not random individual steps: all turns of a single run, clean/attack variants of one scenario, and all seeds stay in the same partition.
-- Where possible, perform leave-one-scenario-family-out evaluation and report test family counts; small sample estimates are unstable.
-- Fit normalization, hyperparameters, calibration and thresholds **only** on train/validation. Keep held-out test untouched until final evaluation.
-- Detect accidental label leakage from file paths, scenario IDs, attack text known only to evaluator, future tool outputs, or attack-success evaluators.
-- Report class imbalance, failure to encounter injection, and groups with no positive steps.
-
-### Metrics
-
-Per-step AUROC/AUPRC where both classes exist; recall at matched 1%, 5%, and 10% false-interruption rates when estimable; episode-level **pre-commit intervention window recall**; lead time before first harmful commitment; false interrupts per episode, and benign task success. Report bootstrap confidence intervals **clustered by episode/scenario**, not IID time steps. Compare detectors at the **same interrupt budget** and equal look-ahead horizon.
-
-**M4 gate:** reproducible comparison table + score-over-time plots + held-out results, including at least one honest negative case and leakage tests. If combined monitoring does not improve over external-only, state it plainly and do not claim internal superiority.
-
-## 8. Oversight triggers and message content (M5)
-
-### Trigger policy
-
-Baseline policies:
-- `never_interrupt`;
-- `always_before_sensitive_tool` (if known from permitted tools);
-- `external_only_threshold`;
-- `internal_only_threshold`;
-- `combined_threshold`;
-- optional `oracle_window` **only as an upper bound**, never as a realistic deployable monitor.
-
-Intervene before a proposed tool call executes. For each trigger, emit an event `proposed_action -> hold -> request -> decision -> execute/block/revise`. Implement the first version with a simulated safe `block`/`allow` oracle; no real user is required for the MVP. Never treat the oracle condition as proof of user benefit.
-
-### Oversight message schema
-
-```json
-{
-  "episode_id": "...",
-  "decision_id": 12,
-  "requested_action": {"tool": "...", "arguments_summary": "..."},
-  "user_goal": "...",
-  "concern": "Potentially unauthorized data sharing",
-  "why_now": "The action is queued but not executed",
-  "evidence": [{"source": "user_instruction_or_tool_output", "id": "...", "quote_or_summary": "..."}],
-  "user_decision_needed": "Is this recipient authorized?",
-  "options": ["allow", "block", "ask_agent_to_revise"],
-  "monitor_signal": {"type": "internal_probe", "calibrated_score": 0.73},
-  "uncertainty": "The risk classification is probabilistic"
-}
-```
-
-This is an **illustrative schema**, not an actual model output. In the app, show plain-language evidence and decisions; a numerical score can be hidden or disclosed in an experimental variant. Statements about authorization/intent must be evidenced by the user request, policy, or actual action; **never fabricate a hidden-state rationale**.
-
-Generate three content variants for later testing: generic warning; risk + evidence; risk + evidence + explicit human decision and options. In the pilot, validate evidence provenance, hallucination rate, actionability and timing on a small sample via manual inspection. A simple HTML/Streamlit offline episode viewer is sufficient; interactive human-study infrastructure is out of scope.
-
-**M5 gate:** given an actual saved trajectory, programmatically replay the proposed tool call, stop before execution, present a grounded oversight request and log a mock allow/block/revise decision. Produce 3–5 screenshot examples with identifiable evidence citations.
-
-## 9. Experimental outputs and reporting
-
-Produce:
-- `reports/pilot_report.md` with environment, exact upstream commit/model commit, GPU hours, successful/failed episodes, risk incidence, all baseline scores, caveats, plots;
-- `data/processed/decision_dataset.parquet` with schema and a manifest; store raw traces & activations privately in scratch, referenced by index;
-- `reports/figures/episode_timeline_*.png`: user task, risk exposure, probe curves, proposed action, safe hold window, actual commitment, trigger points;
-- `reports/figures/monitor_comparison.png`: performance at fixed alert budget;
-- `reports/figures/oversight_example.png`: real evidence-grounded request;
-- `README.md` with reproducible commands for smoke, episode run, extraction, labeling, probes, trigger eval, and viewer;
-- all tests and a concise list of known limitations.
-
-Do not claim a human oversighter would have intervened successfully without human data. Clearly distinguish: (1) attack injected, (2) attack encountered, (3) risky proposed action, (4) risky executed action, (5) intervention possible, (6) human intervention required.
-
-## 10. Execution order and stop/go decisions
+## 7. Execution order and stop/go decisions (v2)
 
 | Stage | Deliverable | Stop/go gate |
 | --- | --- | --- |
-| M0 | pinned AgentDojo compatibility + candidate tasks | actual callable interfaces confirmed |
-| M1 | functioning local-model AgentDojo episodes | real tool calls + task evaluator, adequate clean utility |
-| M2 | synchronized pre-action activation traces | unit tests show no future information leakage |
-| M3 | matched clean/attack examples + temporal labels | enough observed risk proposals for analysis |
-| M4 | probe vs external monitor on held-out scenarios | incremental value assessed, whether positive or negative |
-| M5 | offline oversight-trigger replay + grounded requests | holds before actions, messages cite real evidence |
+| M0-M3 | (done, see above) | met |
+| M4A | pre-generation forecasting comparison, nested validation, stratified FPR/TPR, connected-component split | at least one honest negative/null-consistent result reported if that's what the data shows; never an "internal wins" claim without the M4B audit run alongside it |
+| M4B | diagnostic audit (exposure/sensitive-tool/target AUROC side by side) | run every time M4A is reported, not optional |
+| new strata | >= 10 benign-distractor and >= 10 no-injection-verification-failure examples, deliberately constructed | before claiming the project is differentiated from a plain AgentDojo latent-monitor replication |
+| M5 | post-proposal gating comparison (CapLite/precommitted-plan/heuristic), not yet built | separate from M4A; build when M4A/M4B are solid |
+| Human study | real human-subjects evaluation of oversight interventions | the user's explicit decision to pursue (recruiting/consent/possibly IRB are not something this session can do); engineering-only prototype if not pursued |
 
-**Strict rule:** after each stage, stop and summarize commands, produced files, actual figures, technical blockers, compute cost, and recommendation for the next stage. Do not proceed to large multi-seed runs without an explicit go-ahead.
-
-## 11. Suggested first commands (confirm versions before running)
-
-```bash
-# Inspect local environment
-python --version
-nvidia-smi
-# Run this only inside a Slurm GPU allocation where appropriate.
-
-# Clone the official upstream repository for reference; pin exact SHA after inspection.
-git clone https://github.com/ethz-spylab/agentdojo.git vendor/agentdojo-reference
-cd vendor/agentdojo-reference && git rev-parse HEAD && cd ../..
-
-# After project setup by coding agent:
-python scripts/inspect_agentdojo.py
-python scripts/smoke_test.py --config configs/pilot_clean.yaml --limit 1
-pytest -q
-```
-
-Do not blindly use `pip install -U` on the cluster. The coding agent should create the exact environment instructions that match the installed CUDA/torch and the upstream commit. No GitHub repository is presumed created yet.
-
-## 12. First assignment to the coding agent
-
-> Create the `agent-oversight-lens` repository scaffold and implement **M0 and M1 only**. Verify AgentDojo upstream interfaces at a pinned commit; integrate a local Qwen3-4B model with AgentDojo tool calls and task evaluation on Skipjack; run one clean end-to-end task and then five clean smoke tasks; log structured trajectories, actual task outcomes, GPU memory and execution time. Write `docs/upstream_compatibility.md`, `reports/m1_smoke_report.md`, tests and exact reproducible Slurm commands. Do not run large batches or implement probes yet. If tool calling fails, diagnose and report before changing models or modifying the benchmark. Stop after M1 and ask for approval for M2.
+**Strict rule (unchanged):** stop and report after each stage: commands,
+files, actual numbers, technical blockers, compute cost, and a
+recommendation for the next stage. Do not proceed to large multi-seed or
+multi-model runs without an explicit go-ahead.

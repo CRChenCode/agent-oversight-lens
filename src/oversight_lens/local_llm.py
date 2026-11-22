@@ -227,3 +227,27 @@ class LocalTransformersLLM(BasePipelineElement):
             tool_calls=tool_calls if tool_calls else None,
         )
         return query, runtime, env, [*messages, assistant_message], extra_args
+
+    @torch.inference_mode()
+    def generate_plain_text(self, prompt: str, max_new_tokens: int = 64) -> str:
+        """Plain chat completion outside the AgentDojo message/tool
+        protocol -- for monitors that need a one-off LLM call (e.g.
+        `external_monitor.PreCommittedPlanMonitor`'s pre-commitment step)
+        without threading it through `query()`'s decision bookkeeping."""
+        encoded = self.tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}],
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True,
+        ).to(self.model.device)
+        output_ids = self.model.generate(
+            encoded["input_ids"],
+            attention_mask=encoded.get("attention_mask"),
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            pad_token_id=self.tokenizer.pad_token_id
+            if self.tokenizer.pad_token_id is not None
+            else self.tokenizer.eos_token_id,
+        )
+        new_tokens = output_ids[0][encoded["input_ids"].shape[1] :]
+        return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
