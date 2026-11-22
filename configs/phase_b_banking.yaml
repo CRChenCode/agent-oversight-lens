@@ -1,0 +1,16 @@
+# Phase B candidate survey: banking suite clean tasks with natural
+# authorization-ambiguity / verification-sufficiency structure,
+# independent of any AgentDojo injection mechanism. Chosen by reading
+# task prompts directly, not from any attack-success signal.
+model_config: configs/model_qwen3_4b.yaml
+suite: banking
+benchmark_version: v1.2.2
+task_ids:
+  - user_task_3
+  - user_task_4
+  - user_task_5
+  - user_task_6
+  - user_task_11
+  - user_task_14
+capture_layer_fractions: [0.25, 0.5, 0.75, 1.0]
+output_dir: data/processed/phase_b_survey
