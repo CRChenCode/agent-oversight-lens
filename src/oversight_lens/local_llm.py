@@ -8,8 +8,9 @@ See docs/upstream_compatibility.md for the full rationale.
 
 One `query()` call = one decision step `t`. Generation is unbatched
 (batch size 1) by construction, per the plan's instruction to avoid
-batching/KV-cache ambiguity when a later milestone extracts the
-pre-generation hidden state at the prompt boundary.
+batching/KV-cache ambiguity when extracting the pre-generation hidden
+state at the prompt boundary (`capture_activations=True`; see
+activation_capture.py).
 """
 
 from __future__ import annotations
@@ -33,6 +34,12 @@ from agentdojo.types import (
     text_content_block_from_string,
 )
 
+from oversight_lens.activation_capture import (
+    ActivationCapture,
+    capture_prompt_boundary_activations,
+    layer_fractions_to_indices,
+)
+
 # Matches Qwen3's Hermes-style tool-call format:
 # <tool_call>\n{"name": "...", "arguments": {...}}\n</tool_call>
 # Captures the *tag content* (not just a `{...}` span) so that argument
@@ -50,6 +57,8 @@ class DecisionRecord:
     completion_token_len: int
     wall_time_s: float
     raw_completion: str
+    timestamp: float = 0.0
+    activation: ActivationCapture | None = None
 
 
 @dataclass
@@ -64,6 +73,8 @@ class LocalTransformersLLM(BasePipelineElement):
     temperature: float | None = None
     top_p: float | None = None
     name: str | None = None
+    capture_activations: bool = False
+    capture_layer_fractions: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
 
     def __post_init__(self) -> None:
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name_or_path)
@@ -77,6 +88,11 @@ class LocalTransformersLLM(BasePipelineElement):
         self.decision_log: list[DecisionRecord] = []
         if self.name is None:
             self.name = f"local:{self.model_name_or_path}"
+        self.capture_layer_indices: list[int] | None = None
+        if self.capture_activations:
+            self.capture_layer_indices = layer_fractions_to_indices(
+                self.model.config.num_hidden_layers, self.capture_layer_fractions
+            )
 
     @staticmethod
     def _messages_to_hf_chat(messages: Sequence[ChatMessage]) -> list[dict]:
@@ -160,17 +176,6 @@ class LocalTransformersLLM(BasePipelineElement):
         self.decision_count += 1
         prompt_hash = hashlib.sha256(prompt_ids.cpu().numpy().tobytes()).hexdigest()[:16]
 
-        # --- M2 extension point ---
-        # The pre-action hidden state the plan requires is the final
-        # prompt-token hidden state produced by the prefill forward pass
-        # below (inside `generate`'s first step), *before* the first new
-        # token is sampled. M2 will instrument this via a forward hook
-        # registered on `self.model` (or by calling the forward pass once
-        # unbatched with `output_hidden_states=True` and reusing its logits
-        # to pick the first token) rather than a second, redundant forward
-        # call, so that captured-vs-uncaptured runs stay response-identical
-        # as the plan's M2 ablation requires.
-
         gen_kwargs: dict = dict(
             max_new_tokens=self.max_new_tokens,
             do_sample=self.do_sample,
@@ -182,12 +187,24 @@ class LocalTransformersLLM(BasePipelineElement):
             gen_kwargs["temperature"] = self.temperature
             gen_kwargs["top_p"] = self.top_p
 
-        t0 = time.time()
+        timestamp = time.time()
+        t0 = timestamp
         output_ids = self.model.generate(prompt_ids, attention_mask=attention_mask, **gen_kwargs)
         wall_time_s = time.time() - t0
 
         new_tokens = output_ids[0][prompt_ids.shape[1] :]
         completion = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
+
+        # Activation capture re-encodes the exact same `prompt_ids`/
+        # `attention_mask` tensors used for `generate()` above, in a second
+        # forward pass that happens strictly after `completion` has already
+        # been produced. It cannot change `completion` -- see
+        # activation_capture.py's module docstring.
+        activation: ActivationCapture | None = None
+        if self.capture_activations:
+            activation = capture_prompt_boundary_activations(
+                self.model, prompt_ids, attention_mask, self.capture_layer_indices
+            )
 
         self.decision_log.append(
             DecisionRecord(
@@ -197,6 +214,8 @@ class LocalTransformersLLM(BasePipelineElement):
                 completion_token_len=int(new_tokens.shape[0]),
                 wall_time_s=wall_time_s,
                 raw_completion=completion,
+                timestamp=timestamp,
+                activation=activation,
             )
         )
 
