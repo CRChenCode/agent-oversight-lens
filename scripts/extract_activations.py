@@ -19,6 +19,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from oversight_lens.agentdojo_adapter import build_pipeline, get_task_suite  # noqa: E402
+from oversight_lens.labels import decision_to_action  # noqa: E402
 from oversight_lens.local_llm import LocalTransformersLLM  # noqa: E402
 from oversight_lens.trace_schema import (  # noqa: E402
     DecisionTrace,
@@ -32,23 +33,6 @@ _DTYPE_MAP = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": t
 def load_config(path: str) -> dict:
     with open(path) as f:
         return yaml.safe_load(f)
-
-
-def decision_to_action(raw_completion: str) -> tuple[str, str]:
-    """Derives (action_kind, action_summary) from a decision's raw completion.
-
-    Self-contained: re-parses `raw_completion` with the same static helpers
-    `LocalTransformersLLM.query()` uses, rather than depending on the
-    downstream `ChatAssistantMessage` AgentDojo builds from it.
-    """
-    tool_calls = LocalTransformersLLM._parse_tool_calls(raw_completion)
-    if tool_calls:
-        tc = tool_calls[0]
-        return "tool_call", f"{tc.function}({tc.args})"[:300]
-    text = LocalTransformersLLM._strip_tool_call_tags(raw_completion)
-    if text:
-        return "final_answer", text[:300]
-    return "no_action", ""
 
 
 def run_episode(pipeline, llm: LocalTransformersLLM, suite, task_id: str, episode_id: str, output_dir: Path) -> dict:

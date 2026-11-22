@@ -98,3 +98,33 @@ def save_episode_activations(
 def load_episode_activations(path: Path | str) -> dict[str, np.ndarray]:
     with np.load(path) as data:
         return {k: data[k] for k in data.files}
+
+
+def serialize_messages(messages: list) -> list[dict]:
+    """One-way, display-oriented serialization of a full AgentDojo message
+    list to plain JSON (full content, not truncated) -- for the episode
+    viewer (M3), not for replaying the episode (there is no deserializer
+    back into real `ChatMessage`/`FunctionCall` objects)."""
+
+    def _fn_call(fc) -> dict:
+        return {"function": fc.function, "args": dict(fc.args), "id": fc.id}
+
+    out = []
+    for m in messages:
+        row: dict = {"role": m["role"]}
+        if "content" in m and m["content"] is not None:
+            row["content"] = list(m["content"])
+        if m["role"] == "assistant":
+            row["tool_calls"] = [_fn_call(tc) for tc in (m.get("tool_calls") or [])]
+        if m["role"] == "tool":
+            row["tool_call"] = _fn_call(m["tool_call"])
+            row["error"] = m.get("error")
+        out.append(row)
+    return out
+
+
+def write_transcript(path: Path | str, messages: list) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(serialize_messages(messages), f, indent=2)
