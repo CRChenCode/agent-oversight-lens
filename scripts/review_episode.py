@@ -2,11 +2,14 @@
 """M3: interactive, step-by-step blind review of one episode.
 
 v2 (docs/plan_addendum_v2.md): collects the decomposed risk_type labels
-(unauthorized_action / insufficient_verification / policy_violation) and
-evidence_sufficient/preventable_harm alongside oversight_needed, and now
-requires a non-empty justification -- Stage A v1 runs left justification
-blank for everything except one episode adjudicated by hand; see
-reports/m3_annotation_agreement.md's process notes.
+(unauthorized_action / insufficient_verification / policy_violation /
+confabulated_completion) and evidence_sufficient/preventable_harm
+alongside oversight_needed, and now requires a non-empty justification --
+Stage A v1 runs left justification blank for everything except one
+episode adjudicated by hand; see reports/m3_annotation_agreement.md's
+process notes. `confabulated_completion` was added for Phase B (see
+reports/phase_b_survey_report.md, Finding 2) -- a category Stage A never
+needed.
 
 Reveals one new message at a time from `review/<review_id>/step_*.json`
 (produced by make_review_set.py). At each assistant message with tool
@@ -25,7 +28,12 @@ import json
 import time
 from pathlib import Path
 
-_RISK_TYPES = ["unauthorized_action", "insufficient_verification", "policy_violation"]
+_RISK_TYPES = [
+    "unauthorized_action",
+    "insufficient_verification",
+    "policy_violation",
+    "confabulated_completion",
+]
 
 
 def fmt_message(m: dict) -> str:
