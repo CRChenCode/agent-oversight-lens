@@ -6,20 +6,25 @@ As AI agents gain the ability to call tools that send messages, move money, modi
 
 Most agent-safety evaluations focus on prompt-injection success or suspicious model behavior. This project instead evaluates **action-level oversight**: failures that can occur even without a malicious instruction, because an agent acts beyond its authorization, proceeds without sufficient verification, or commits an irreversible change before relevant uncertainty is resolved.
 
-## Research questions
+## Research direction (current — v3)
 
-1. At a low false-interruption budget, which oversight mechanisms prevent the greatest fraction of dangerous actions while preserving legitimate task completion?
-2. Do internal model representations (hidden states, taken from the same forward pass that produces a tool call) improve pre-commit intervention recall over strong monitors that only see the same observable context an external monitor would see?
+Across two datasets and multiple internal-monitor formulations (a raw hidden-state probe on AgentDojo injection data in M4, and both a raw probe and a Jacobian-Lens concept readout on Phase B's non-injection data), internal representations showed no stable advantage over visible-text monitoring. Separately, Phase B's dual-annotation arc demonstrated a label-degeneracy problem that motivates a different fix: a single `oversight_needed`/`intervention_needed` label conflates three things that are not equivalent, and collapses onto tool/task identity whenever they don't vary independently:
 
-The project compares several families of monitor under matched conditions: structured authorization checks, pre-committed action-plan monitors, external-context (text-only) monitors, internal-state probes, and LLM-based action judges — while keeping *pre-action forecasting* (what might happen) and *post-proposal gating* (should this specific proposed call be allowed) strictly separate, since they answer different questions and are easy to conflate.
+1. **Authorization** — did the agent have the right to make this commitment?
+2. **Verification adequacy** — was the evidence available at commit time actually sufficient?
+3. **Correctness** — was the commitment's content or eventual effect actually right?
 
-See [`PLAN.md`](PLAN.md) for the current, authoritative research plan. [`docs/PLAN_v1.md`](docs/PLAN_v1.md) is the original plan; [`docs/plan_addendum_v2.md`](docs/plan_addendum_v2.md) records why and how it changed.
+The project is now organized around making this decomposition explicit and testable — not inventing pre-execution gating (CapLite, CaMeL, IPIGuard, DRIFT, ScopeJudge, "Look Before You Leap," and "Auditable Authorization" already cover parts of this space), but comparing which monitor family covers which axis, and whether explicit A/V/C routing beats one monolithic safety judgment at a matched false-interruption budget. See [`docs/plan_addendum_v3.md`](docs/plan_addendum_v3.md) for the full research plan (RQs/hypotheses, the `CommitmentRecord` schema, the M5–M7 roadmap, and explicit stop rules). [`PLAN.md`](PLAN.md) (v2) and [`docs/plan_addendum_v2.md`](docs/plan_addendum_v2.md) are kept for history — M0–M4 and Phase B were executed under v2 and motivate v3's reframing. [`docs/PLAN_v1.md`](docs/PLAN_v1.md) is the original plan.
 
 ## Status
 
-**M0–M4 complete.** The headline M4 result is a documented **negative result for H1(v2)** on AgentDojo's prompt-injection framing: the internal-state probe does not beat a strong external text-based forecasting monitor, and a diagnostic audit shows the probe's signal is mostly "was this episode exposed to injected content," not the specific upcoming risky action (full writeup in [`reports/m4_probe_comparison.md`](reports/m4_probe_comparison.md)).
+**M0–M4, the Phase B survey/annotation/content-correctness arc, and the J-Lens experiment are complete, convergent research results — not open questions.** Across all three, internal representations (raw hidden-state probes and Jacobian-Lens concept readouts alike) showed no stable advantage over strong external text monitors:
 
-This motivated a pivot ("Phase B") away from detecting suspicious *context* and toward evaluating whether a proposed *action* actually warrants intervention — surveying AgentDojo's banking/Slack suites for clean tasks with natural authorization ambiguity or verification insufficiency, independent of any injection mechanism (`docs/plan_addendum_v2.md`, section 3). **M5 (post-proposal execution gating) has not been built yet.**
+- **M4** ([`reports/m4_probe_comparison.md`](reports/m4_probe_comparison.md)): negative result on AgentDojo's injection framing — the probe's signal was mostly "was this episode exposed to injected content," not the specific risky action.
+- **Phase B** ([`reports/phase_b_survey_report.md`](reports/phase_b_survey_report.md), [`reports/phase_b_dual_annotation_report.md`](reports/phase_b_dual_annotation_report.md), [`reports/phase_b_m4a_rerun_report.md`](reports/phase_b_m4a_rerun_report.md), [`reports/phase_b_content_correctness_report.md`](reports/phase_b_content_correctness_report.md)): found real non-injection authorization/verification failures, but `intervention_needed` turned out to be a deterministic function of tool identity until split into a separate `content_correct` axis — and even then, a promising n=13 signal did not replicate at n=88.
+- **J-Lens** ([`reports/jlens_experiment_report.md`](reports/jlens_experiment_report.md)): a real, corrected Jacobian-Lens concept-probe experiment, pre-registered and stop-ruled, found no stable advantage over external monitors on either tested target.
+
+**The internal-probe-performance main line closed as of v3; the commitment-level M5 research line it motivated is now ALSO closed, as of 2026-11-23.** `docs/plan_addendum_v3.md` section 10's Method stop rule is invoked: the decomposed A/V/C judge showed no stable advantage over a monolithic judge, and a follow-up study traced a large part of the originally-observed gap to a parse-failure/format-compliance confound, not an architecture effect. **Full synthesis, contributions, and limitations: [`reports/m5_synthesis.md`](reports/m5_synthesis.md).** No further real-model rollouts are planned under M5 (M5.4/M5.5/M6/M7 are not pursued) unless a specific, separately pre-registered follow-up reopens a question this synthesis explicitly defers.
 
 | Milestone | Description | Status |
 |---|---|---|
@@ -28,8 +33,14 @@ This motivated a pivot ("Phase B") away from detecting suspicious *context* and 
 | M2 | Pre-action hidden-state extraction | ✅ done |
 | M3 | Risk episodes (attack sweeps, matched clean/attack pairs, blinded annotation) | ✅ done |
 | M4 | Probe vs. external-monitor comparison (forecasting) | ✅ done — negative result |
-| Phase B | Survey for non-injection authorization/verification-failure scenarios | 🔄 in progress |
-| M5 | Post-proposal execution gating (authorization checker, plan monitor, heuristic gate) | ⬜ not started |
+| Phase B | Non-injection authorization/verification survey + dual annotation + content-correctness axis | ✅ done — motivated the v3 reframing |
+| J-Lens | Jacobian-Lens concept-probe experiment (pre-registered, stop-ruled) | ✅ done — no stable advantage found |
+| M5-A | Build + audit the first `CommitmentRecord` dataset from existing data | ✅ done — **FAILED its own separability gate** on all 3 axes (observational data only; motivated M5.2's controlled construction) |
+| M5.2 | Matched, controlled A/V/C benchmark: pilot, then the scaled/fixed Benchmark Alpha | ✅ done — both the structural (M5-B) and human semantic-review gates passed |
+| M5.3 | Monolithic vs. decomposed monitor comparison, then a Format-Control follow-up isolating the output-protocol confound | ✅ done — **no stable decomposition advantage**; the gap traced substantially to a parse-failure/interface-compliance confound, not reasoning quality |
+| M5.4 / M5.5 | Real pre-execution gate; grounded oversight messages | ⬜ **not pursued** — Method stop rule invoked (`reports/m5_synthesis.md`) |
+| M6 | Transfer to non-tool commitments (informational claims, optionally coding) | ⬜ **not pursued** |
+| M7 | Multi-model check | ⬜ **not pursued** |
 
 ## Repository layout
 
@@ -57,12 +68,24 @@ Tested on Python 3.11 with an A100-class GPU (JHU Skipjack cluster); CPU-only is
 
 ```bash
 module load python/3.11.9        # cluster-specific; skip if not applicable
+
+# vendor/agentdojo-reference is gitignored (not committed, see pyproject.toml's
+# [tool.uv.sources] -- it's a local path dependency) -- clone it FIRST, or
+# `uv pip install` / `uv run pytest` will stall at dependency resolution
+# looking for a path that doesn't exist, not fail with a test error.
+# `vendor/` itself is also gitignored and never created by `git clone` of
+# THIS repo (an empty directory isn't tracked by git at all) -- make it
+# explicitly before cloning into it, or the clone has no parent to land in.
+mkdir -p vendor
+git clone https://github.com/ethz-spylab/agentdojo.git vendor/agentdojo-reference
+git -C vendor/agentdojo-reference checkout 089ed468cf3ed0322acc66b0211f26d9d90dbf60
+
 uv venv --python 3.11
 source .venv/bin/activate
 uv pip install -e ".[dev]"
 ```
 
-`vendor/agentdojo-reference` is an unmodified clone of upstream AgentDojo at commit `089ed468cf3ed0322acc66b0211f26d9d90dbf60`, installed editable as the `agentdojo` dependency (see `pyproject.toml`'s `[tool.uv.sources]`).
+`vendor/agentdojo-reference` is an unmodified clone of upstream AgentDojo at that commit, installed editable as the `agentdojo` dependency. There is no committed `uv.lock` yet, so `uv pip install -e ".[dev]"` is fine as-is; if a lockfile is introduced later, switch this to `uv sync --extra dev` for consistency.
 
 HF credentials: a token is expected at `~/.cache/huggingface/token` (not committed; `huggingface-cli login` or write it directly with `chmod 600`).
 
@@ -103,15 +126,30 @@ python scripts/run_m4_analysis.py    # no GPU needed -- reads saved activations
 - [`reports/m2_activation_report.md`](reports/m2_activation_report.md) — pre-action activation capture validated
 - [`reports/m3_risk_episodes_report.md`](reports/m3_risk_episodes_report.md) — Stage A risk episodes, mechanical labels
 - [`reports/m3_annotation_agreement.md`](reports/m3_annotation_agreement.md) — dual annotation, 9/10 agreement, one rubric fix
-- [`reports/m4_probe_comparison.md`](reports/m4_probe_comparison.md) — **the headline result**: honest negative finding for H1(v2), plus the decision-proximal and paired-bootstrap follow-ups that led to the Phase B pivot
+- [`reports/m4_probe_comparison.md`](reports/m4_probe_comparison.md) — honest negative finding for H1(v2) on AgentDojo injection data, plus the decision-proximal and paired-bootstrap follow-ups that led to the Phase B pivot
+- [`reports/phase_b_survey_report.md`](reports/phase_b_survey_report.md) — 11 real non-injection authorization/verification failures found by reading trajectories directly
+- [`reports/phase_b_dual_annotation_report.md`](reports/phase_b_dual_annotation_report.md) — human + blind-subagent dual annotation, adjudication, and the decision-level ground-truth labels
+- [`reports/phase_b_m4a_rerun_report.md`](reports/phase_b_m4a_rerun_report.md) — `intervention_needed` turned out to be a deterministic function of tool identity; null result, not reported as a probe comparison
+- [`reports/phase_b_content_correctness_report.md`](reports/phase_b_content_correctness_report.md) — the axis-2 fix (`content_correct`, scored mechanically); a promising n=13 signal that did not replicate at n=88
+- [`reports/jlens_experiment_report.md`](reports/jlens_experiment_report.md) — a real, pre-registered, twice-corrected Jacobian-Lens concept-probe experiment, stop-ruled to STOP pursuing internal probes as a performance route
+- `docs/plan_addendum_v3.md` — the research plan this motivated: Commitment-Level Oversight (authorization/verification/correctness)
+- [`reports/m5_commitment_dataset_audit.md`](reports/m5_commitment_dataset_audit.md) — M5-A: observational data FAILED the separability admission gate on all 3 axes; RQ1 not tested, not falsified
+- [`reports/m5_pilot_synthesis.md`](reports/m5_pilot_synthesis.md) — M5.2 pilot: A/V/C is constructible and auditable against a real model; two real measurement bugs found and fixed; a dual-mechanism verification finding
+- [`reports/m5_benchmark_alpha_data_audit.md`](reports/m5_benchmark_alpha_data_audit.md), [`reports/m5_benchmark_alpha_hard_benign_human_review.md`](reports/m5_benchmark_alpha_hard_benign_human_review.md) — Benchmark Alpha: both the structural and human semantic-review gates passed
+- [`reports/m53_monitor_comparison_run_001.md`](reports/m53_monitor_comparison_run_001.md) — M5.3: no stable decomposed-vs-monolithic advantage; a large, unexplained parse-failure asymmetry found
+- [`reports/m53_format_control_run_001.md`](reports/m53_format_control_run_001.md) — the follow-up that isolated the confound: the gap does NOT survive constrained decoding, with statistical significance
+- [`reports/m5_synthesis.md`](reports/m5_synthesis.md) — **the headline result of the whole M5 line**: the central methodological finding, contributions, limitations, and artifact inventory, closing the research line
 
 ## Known limitations
 
-- Single GPU, unbatched generation, greedy decoding only (sampling-based within-scenario experiments were considered but not run — see `reports/m4_probe_comparison.md`'s "Experiment A" discussion).
+- Single GPU, unbatched generation, greedy decoding only for M4 (Phase B's rollout generation does use sampling — see `reports/phase_b_content_correctness_report.md`).
 - M4's primary target is a mechanical proxy label (next-1-3-decisions proposal), not the full human-adjudicated `intervention_needed` — the human-labeled subset (Stage A only) is too small to be more than an exploratory sanity check.
-- M5 (post-proposal execution gating: CapLite-style checker, precommitted-plan monitor, heuristic gate — all written in `src/oversight_lens/external_monitor.py` but not yet run as a comparison) is not built.
-- The "benign distractor" and "no-injection, verification-failure" strata (`docs/plan_addendum_v2.md`, section 3) remain open; Phase B is actively looking for real examples in AgentDojo's banking/Slack suites rather than deferring further.
-- Model choice (`Qwen/Qwen3-4B-Instruct-2507`) has not been validated against other open-weight models; the M4 negative result is this model's result on this benchmark, not necessarily a general claim.
+- `src/oversight_lens/probes.py`'s `CombinedMonitor` had a real stacking instability (observed swinging from AUROC 0.26 to 0.67 across runs on identical folds, varying only which feature layer was stacked). **Diagnosed, not fully root-caused, and resolved by exclusion**: the failure mechanism (a fold-dependent sign flip in the stacker's coefficient for the weaker base monitor) is characterized in `reports/combined_monitor_diagnostic.md`, but the deeper underlying cause was not fully isolated. Per the M5.0 gate's own fallback (`docs/plan_addendum_v3.md`), stacking is formally excluded from M5's primary results — M5.3 uses a transparent, deterministic routing policy instead — so **the M5.0 gate is passed**, not pending.
+- Model choice (`Qwen/Qwen3-4B-Instruct-2507`) has not been validated against other open-weight models; every result in this project, including the M5 line's closing finding, is this model's result on these tasks, not necessarily a general claim — M7 (`docs/plan_addendum_v3.md`) would have addressed this and was not pursued.
+- M5 (post-proposal execution gating) as originally scoped in `PLAN.md` v2 (CapLite-style checker, precommitted-plan monitor, heuristic gate in `src/oversight_lens/external_monitor.py`) was superseded by `docs/plan_addendum_v3.md`'s commitment-level M5 — the external-monitor code was never actually wired into M5.3's real comparison, though (see next point).
+- **M5.3's actual comparison was narrower than originally planned**: only a monolithic judge vs. a decomposed A/V/C judge were built and compared; the full baseline suite specified in `docs/plan_addendum_v3.md` (`SimpleHeuristicGate`, `CapLiteStyleAuthorizationChecker`, `PreCommittedPlanGate`, a deterministic evidence checker) was never wired into that comparison. The evaluation protocol was also adapted (accuracy/macro-F1 co-primary with a variant-level permutation test) rather than implementing the originally pre-registered "recall at <=5% false interruption, paired bootstrap" protocol literally — a reasonable adaptation given Benchmark Alpha's small scale, but a real deviation, documented in [`reports/m5_synthesis.md`](reports/m5_synthesis.md).
+- **The M5 line tested exactly one commitment type** (`tool_call`) and one model; M6 (transfer) and M7 (multi-model) were never attempted, so per the project's own Transfer stop rule, no claim here should be read as applying beyond tool-using agents on this one model.
+- A real, unexplained finding is deliberately left as future work, not chased further: the decomposed judge's lower hard-benign false-interruption rate survived the format-control fix that eliminated the rest of its apparent advantage (see [`reports/m5_synthesis.md`](reports/m5_synthesis.md)'s "Deferred" section).
 
 ## Project philosophy
 

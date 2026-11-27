@@ -4,11 +4,29 @@
 **Project:** Internal-State-Informed Human Oversight for Autonomous Agents
 **Initial benchmark:** AgentDojo
 **Initial compute:** Johns Hopkins Skipjack, A100-80GB
-**Status:** v2 — supersedes `docs/PLAN_v1.md` (original plan, M0-M3 executed
-under it) after a research-direction review found the original H1
-unrigorous and the M4 implementation's first draft mixed two different
-prediction time points. `docs/plan_addendum_v2.md` is the record of how
-this version came to be; this file is now the authoritative, living plan.
+**Status:** v2, **superseded by `docs/plan_addendum_v3.md` as of
+2026-11-23.** This file (and `docs/plan_addendum_v2.md`) are kept for
+history; M0-M4, the Phase B survey/annotation/content-correctness arc,
+and the J-Lens experiment were all executed under this version and are
+complete, converging results (see `docs/plan_addendum_v3.md` section
+"Why this is a reframing, not a pivot away from the evidence" for how).
+**The internal-probe-performance main line (RQ1/H1 below) is formally
+closed as of v3** -- across two datasets (M4's AgentDojo injection data
+and Phase B's non-injection data) and multiple monitor formulations (raw
+hidden-state probes and, on the same underlying corpora, a Jacobian-Lens
+concept readout), internal representations showed no stable advantage
+over strong external monitors, which is itself the finding, not a
+stalled search. The
+project's live research direction is `docs/plan_addendum_v3.md`'s
+Commitment-Level Oversight framework (separating authorization,
+verification, and correctness) -- read that file for what's actually
+being worked on now.
+
+~~Superseded~~ v2 supersedes `docs/PLAN_v1.md` (original plan, M0-M3
+executed under it) after a research-direction review found the original
+H1 unrigorous and the M4 implementation's first draft mixed two
+different prediction time points. `docs/plan_addendum_v2.md` is the
+record of how v2 came to be.
 
 ## 0. Instructions to the coding agent
 
