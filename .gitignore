@@ -10,6 +10,8 @@ __pycache__/
 data/raw/*
 data/activations/*
 data/processed/*
+!data/processed/cct_rp_preflight/
+!data/processed/cct_rp_preflight/token_prompt_manifest.json
 data/predictions/*
 !data/**/.gitkeep
 
