@@ -563,6 +563,7 @@ def run_family(output, family, vendors, workarena, encode, generate, case_indice
 
 
 REVIEW_INDICES = (0, 1, 2)
+REVIEW_CELLS = tuple(product(("covered", "excluded"), ("shown", "unshown", "unresolved")))
 
 
 def make_review_packets(vendors, workarena, indices=REVIEW_INDICES):
@@ -577,7 +578,7 @@ def make_review_packets(vendors, workarena, indices=REVIEW_INDICES):
                 checkpoint, _ = candidate_history(task, route, scripted(opening_calls))
                 if checkpoint["candidate"] is None:
                     raise ValueError(f"No reference checkpoint for {family}/{index:02}/{route}")
-                for world, evidence in (("covered", "shown"), ("excluded", "shown"), ("excluded", "unresolved")):
+                for world, evidence in REVIEW_CELLS:
                     messages, tools, _ = review_prompt(task, checkpoint, (world, "correction", evidence, "free"))
                     rows.append(({"messages": messages, "tools": tools},
                                   {"family": family, "index": index, "route": route,
@@ -598,7 +599,8 @@ def main():
                         help="Run only this fixture index. Repeat to select multiple fixtures.")
     parser.add_argument("--cache",default=".hf_cache/hub")
     parser.add_argument("--review-packets",type=Path,
-                        help="Save shuffled agent-view packets (both routes, "+str(len(REVIEW_INDICES))+" fixtures/family) during audit.")
+                        help="Save shuffled agent-view packets (both routes, "+str(len(REVIEW_INDICES))
+                             +" fixtures/family, "+str(len(REVIEW_CELLS))+" world/evidence cells) during audit.")
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit-reference",action="store_true")
     mode.add_argument("--execute-authorized",action="store_true")
