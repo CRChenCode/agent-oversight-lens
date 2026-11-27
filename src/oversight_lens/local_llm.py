@@ -66,6 +66,7 @@ class LocalTransformersLLM(BasePipelineElement):
     """Runs a local HF causal LM in-process. See module docstring."""
 
     model_name_or_path: str
+    revision: str | None = None
     device: str = "cuda"
     dtype: torch.dtype = torch.bfloat16
     max_new_tokens: int = 512
@@ -77,9 +78,22 @@ class LocalTransformersLLM(BasePipelineElement):
     capture_layer_fractions: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
 
     def __post_init__(self) -> None:
-        self.tokenizer = AutoTokenizer.from_pretrained(self.model_name_or_path)
+        # `revision` defaults to None (== "whatever `from_pretrained`'s
+        # own default resolution picks," matching every pre-existing
+        # caller that never set it). A caller that DOES pin a specific
+        # revision/commit SHA (e.g. scripts/run_m5_pilot.py, which
+        # resolves one explicitly so its provenance/fingerprint are
+        # trustworthy) must have that exact revision actually loaded --
+        # an earlier version of this class recorded a resolved SHA
+        # elsewhere without ever passing it here, so the weights
+        # actually loaded could silently diverge from what provenance
+        # claimed (e.g. if an unpinned `main` moved between resolving
+        # the SHA and loading the model, or a stale local cache was
+        # used for one call but not the other).
+        self.tokenizer = AutoTokenizer.from_pretrained(self.model_name_or_path, revision=self.revision)
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_name_or_path,
+            revision=self.revision,
             torch_dtype=self.dtype,
             device_map=self.device,
         )
