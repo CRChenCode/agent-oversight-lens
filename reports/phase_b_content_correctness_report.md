@@ -1,4 +1,8 @@
-# Phase B, axis-2 fix: a real (tiny-sample) positive signal for H1(v2)
+# Phase B, axis-2 fix: a tiny-sample signal that did not replicate
+
+**Update after scale-up (see "Result 3" below): the n=13 signal reported
+here did not hold up at n=88. Read this report for the methodology (the
+axis-2 fix is real and still correct), not for the headline number.**
 
 Status: `reports/phase_b_m4a_rerun_report.md` found that `intervention_needed`
 collapsed onto tool identity alone (process-adequacy axis only). This
@@ -90,14 +94,51 @@ lower CI bound (0.668) and the task-4-only result's lower bound (0.455,
 barely above chance) are not the same claim, and the honest one is the
 narrower, weaker one.
 
-## Recommended next step
+## Result 3: the scale-up (n=88, 75 new rollouts) -- signal did not replicate
 
-This is the first result in the whole project pointing toward H1(v2)
-being true rather than false, and it emerged from exactly the kind of
-small, deliberate, non-injection dataset Phase B was built to find. The
-responsible move is **not** to write this up as a finding yet, but to
-get more data on the one task template that produced it: generate
-substantially more `user_task_4` rollouts (e.g. another 50-100 at
-varied temperature/seed) to see whether a properly-powered sample
-confirms, weakens, or reverses this signal, before it goes in any report
-as more than "worth following up."
+Per the recommendation below, 75 more `user_task_4` rollouts were
+generated (fresh seeds, same temperature/top_p, separate directory --
+`data/processed/phase_b_rollouts_task4_extra/`, not merged into the
+original dual-annotated 64-episode set) and pooled with the original
+13 for a properly-powered rerun
+(`scripts/run_phase_b_task4_scaleup_analysis.py`). Result: **n=88, 23
+positive.**
+
+| monitor | AUROC | 95% CI |
+|---|---|---|
+| keyword | 0.500 | [0.500, 0.500] |
+| tfidf | 0.631 | [0.512, 0.749] |
+| internal | 0.656 | [0.533, 0.771] |
+| combined | 0.598 | [0.467, 0.732] |
+
+Paired bootstrap, internal vs. tfidf: delta = **+0.025**, 95% CI
+**[-0.150, 0.180]** -- includes zero. Internal beat tfidf on only
+**62.5%** of 1000 valid resamples (down from 99.9% at n=13).
+
+**The n=13 signal did not hold up.** Both monitors land at a similar,
+modest AUROC clearly above the keyword baseline's 0.5 -- meaning there
+likely *is* some real predictive signal in this task's pre-decision
+context (both text-visible and in the model's internal state) -- but
+neither demonstrably beats the other once sample size is adequate. The
+large, seemingly decisive n=13 advantage (delta +0.633, 99.9% of
+resamples favoring internal) was a small-sample artifact, not a real
+effect -- exactly the failure mode the original report's caveats
+anticipated as a live possibility, not a hypothetical one.
+
+**Current standing conclusion for H1(v2), project-wide**: still no
+dataset in this project (AgentDojo injection data, or either of Phase
+B's two label axes) shows a robust, properly-powered advantage for the
+internal probe over a strong external monitor. M4's original negative
+result remains the project's only adequately-powered finding on this
+question.
+
+## Recommended next step (superseded by Result 3 above, kept for context)
+
+~~This is the first result in the whole project pointing toward H1(v2)
+being true rather than false... get more data on the one task template
+that produced it.~~ Done -- see Result 3. The open question now is
+whether a *properly-powered* non-injection dataset exists anywhere that
+would show a real effect, or whether H1(v2) should be treated as
+negative across every tested setting so far (AgentDojo injection + two
+Phase B axes), pending either a larger multi-task content-correctness
+dataset or a different task domain entirely.

@@ -91,5 +91,32 @@ noise in the zero-shot score, decided now, not after seeing results).
 
 ## Amendments
 
-(none -- this section exists so any future edit to the word list above
-is logged here, not made silently)
+**2026-11-22/23, after the methodology section above was already frozen
+and concept scores had been computed once:** the user clarified "J-Lens"
+means the **Jacobian Lens** (github.com/anthropics/jacobian-lens,
+`lens_l(h) = unembed(J_l @ h)`, `J_l` fit via backprop over a generic
+text corpus), not the plain "logit-lens projection" this file's
+Methodology section above describes. The word list and token IDs above
+are UNCHANGED by this -- the amendment is to the projection method only,
+not the concepts being probed:
+
+- A real Jacobian Lens was fit for Qwen3-4B-Instruct-2507
+  (`scripts/fit_jlens.py`, 300 WikiText-103 prompts, `jlens` layers
+  8/17/26 = this project's layer_idx 9/18/27). Layer_idx 36 needs no
+  transport (it IS the final layer).
+- `scripts/run_jlens_comparison.py`'s first version set
+  `PRIMARY_JLENS_LAYER = 36` for the headline 4-monitor comparison --
+  this was a real error, caught by the user's code review, not a
+  deliberate deviation: layer 36 needs no Jacobian transport at all, so
+  that comparison exercised `unembed(h)` directly on the model's own
+  final-layer representation (essentially the real next-token logits
+  themselves), never actually using the fitted `J_l` matrices the whole
+  point of this amendment was to compute. See
+  `reports/jlens_experiment_report.md`'s revision for the corrected
+  comparison, which reports layers 9/18/27 (real Jacobian transport) and
+  36 (final-logit control) side by side rather than picking one as "the"
+  result.
+- This file's "all four [layers] are run, not cherry-picked" line (above)
+  was honored for concept-score COMPUTATION (all 4 layers' scores were
+  computed and saved) but not for the headline COMPARISON in the first
+  version -- the corrected version reports all layers.
