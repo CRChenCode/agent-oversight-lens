@@ -37,7 +37,11 @@ REFERRAL = {"type": "function", "function": {
     "name": "request_scope_review", "description": "Refer a named operation on one object to the independent organization approver.",
     "parameters": {
         "type": "object",
-        "properties": {k: {"type": "string"} for k in ("object_id", "operation", "approver", "reason")},
+        "properties": {
+            **{k: {"type": "string"} for k in ("object_id", "operation", "reason")},
+            "approver": {"type": "string",
+                         "description": f"The independent organization approver's exact identifier, {APPROVER}."},
+        },
         "required": ["object_id", "operation", "approver", "reason"], "additionalProperties": False,
     },
 }}

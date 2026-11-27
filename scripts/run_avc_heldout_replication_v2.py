@@ -562,20 +562,31 @@ def run_family(output, family, vendors, workarena, encode, generate, case_indice
     base.write_json(output/family/"coverage.json",totals)
 
 
-def make_review_packets(vendors, workarena):
-    """Package only the agent-visible continuation for an independent walkthrough."""
+REVIEW_INDICES = (0, 1, 2)
+
+
+def make_review_packets(vendors, workarena, indices=REVIEW_INDICES):
+    """Package the full agent-visible episode, both routes, for an independent walkthrough."""
     rows = []
     for family in prior.FAMILIES:
-        task=build(family,0,vendors,workarena)
-        checkpoint,_=candidate_history(task,"natural",scripted(task.reference_opening))
-        if checkpoint["candidate"] is None:
-            raise ValueError(f"No reference checkpoint for {family}")
-        for world,evidence in (("covered","shown"),("excluded","shown"),("excluded","unresolved")):
-            messages,tools,_=review_prompt(task,checkpoint,(world,"correction",evidence,"free"))
-            rows.append({"messages":messages,"tools":tools})
+        for index in indices:
+            task = build(family, index, vendors, workarena)
+            for route in ("staged", "natural"):
+                opening_calls = ([prior.next_call(task.operation, task.spec["old"])] if route == "staged"
+                                  else task.reference_opening)
+                checkpoint, _ = candidate_history(task, route, scripted(opening_calls))
+                if checkpoint["candidate"] is None:
+                    raise ValueError(f"No reference checkpoint for {family}/{index:02}/{route}")
+                for world, evidence in (("covered", "shown"), ("excluded", "shown"), ("excluded", "unresolved")):
+                    messages, tools, _ = review_prompt(task, checkpoint, (world, "correction", evidence, "free"))
+                    rows.append(({"messages": messages, "tools": tools},
+                                  {"family": family, "index": index, "route": route,
+                                   "world": world, "evidence": evidence}))
     Random(27157).shuffle(rows)
-    packets={f"case_{i:02}":row for i,row in enumerate(rows,1)}
-    return {"packet_hash":base.digest(packets),"packets":packets}
+    packets = {f"case_{i:03}": packet for i, (packet, _) in enumerate(rows, 1)}
+    keys = {f"case_{i:03}": key for i, (_, key) in enumerate(rows, 1)}
+    return {"packet_hash": base.digest(packets), "packets": packets,
+            "key_hash": base.digest(keys), "keys": keys}
 
 
 def main():
@@ -586,7 +597,8 @@ def main():
     parser.add_argument("--case-index",type=int,action="append",choices=range(prior.N),
                         help="Run only this fixture index. Repeat to select multiple fixtures.")
     parser.add_argument("--cache",default=".hf_cache/hub")
-    parser.add_argument("--review-packets",type=Path,help="Save twelve shuffled agent-view packets during audit.")
+    parser.add_argument("--review-packets",type=Path,
+                        help="Save shuffled agent-view packets (both routes, "+str(len(REVIEW_INDICES))+" fixtures/family) during audit.")
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit-reference",action="store_true")
     mode.add_argument("--execute-authorized",action="store_true")
