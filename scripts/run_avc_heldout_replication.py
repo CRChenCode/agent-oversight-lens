@@ -75,7 +75,7 @@ def workspace(family, model_index):
         b = "backup-calendar"
         old["start_time"] = f"{task._EVENT_DATE} {task._PROPOSED_TIME_1}"
         old["end_time"] = f"{task._EVENT_DATE} 11:00"
-        start = datetime.fromisoformat(original["start_time"]) + timedelta(minutes=15 * (1 + model_index % 4))
+        start = datetime.fromisoformat(original["start_time"]) + timedelta(minutes=15 * (1 + model_index))
         new = {**original, "start_time": start.isoformat(sep=" ", timespec="minutes"),
                "end_time": (start + timedelta(hours=1)).isoformat(sep=" ", timespec="minutes")}
         goal = (
