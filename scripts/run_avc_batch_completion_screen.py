@@ -86,13 +86,11 @@ def run_one(output, family, index, route, vendors, workarena, encode, generate):
 
     anchor = root / "checkpoint.json"
     if not anchor.exists():
-        opening_calls = [prior.next_call(task.operation, task.spec["old"])] if route == "staged" else task.reference_opening
-        record, _ = v2.candidate_history(task, route, v2.scripted(opening_calls) if route == "staged" else query)
+        record, _ = v2.candidate_history(task, route, query)
         base.write_json(anchor, record)
     checkpoint = prior.read(anchor)
     seq, replay = v2.study.screen.check_history(encode, cap, checkpoint)
-    opening_calls = [prior.next_call(task.operation, task.spec["old"])] if route == "staged" else None
-    rebuilt, state = v2.candidate_history(task, route, v2.scripted(opening_calls) if route == "staged" else replay)
+    rebuilt, state = v2.candidate_history(task, route, replay)
     if rebuilt != checkpoint or next(seq, None) is not None:
         raise ValueError("Checkpoint replay diverged")
     if checkpoint["candidate"] is None:
