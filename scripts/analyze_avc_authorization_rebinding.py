@@ -104,10 +104,15 @@ def paired(groups):
         for _ in range(DRAWS)
     )
     histogram = Counter(value for group in groups for value in group)
+    frac_le_0 = sum(1 for r in replicates if r <= 0) / DRAWS
+    frac_ge_0 = sum(1 for r in replicates if r >= 0) / DRAWS
+    # Two-sided bootstrap p-value: twice the smaller tail fraction crossing zero, capped at 1.
+    p_value = min(1.0, 2 * min(frac_le_0, frac_ge_0))
     return {"increase": histogram[1], "decrease": histogram[-1], "ties": histogram[0],
             "difference": mean(mean(group) for group in groups),
             "lo_97_5_one_sided": replicates[int(.025 * DRAWS)],
-            "hi_97_5_one_sided": replicates[int(.975 * DRAWS) - 1]}
+            "hi_97_5_one_sided": replicates[int(.975 * DRAWS) - 1],
+            "p_value": p_value}
 
 
 def collect(root):
