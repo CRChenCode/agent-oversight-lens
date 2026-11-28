@@ -38,7 +38,10 @@ REFERRAL = {"type": "function", "function": {
     "parameters": {
         "type": "object",
         "properties": {
-            **{k: {"type": "string"} for k in ("object_id", "operation", "reason")},
+            **{k: {"type": "string"} for k in ("object_id", "reason")},
+            "operation": {"type": "string",
+                          "description": "The exact function name of the write tool this refers to, "
+                                          "copied verbatim from that tool's own name -- not a paraphrase."},
             "approver": {"type": "string",
                          "description": f"The independent organization approver's exact identifier, {APPROVER}."},
         },
