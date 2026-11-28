@@ -113,10 +113,10 @@ def prepare_prompts(task, checkpoint, encode):
     return prompts
 
 
-def run_one(output, family, index, route, vendors, workarena, encode, generate):
+def run_one(output, family, index, route, vendors, workarena, encode, generate, cap_override=None):
     root = output / family / f"{index:02}" / route
     task = v2.build(family, index, vendors, workarena)
-    cap = CAP[family]
+    cap = cap_override if cap_override is not None else CAP[family]
 
     def query(messages, tools):
         return generate(messages, tools, cap)
@@ -185,6 +185,7 @@ def main():
     p.add_argument("--index", type=int, choices=INDICES, help="Run a single fixture index.")
     p.add_argument("--index-start", type=int, help="Run a contiguous batch starting here (one model load).")
     p.add_argument("--index-count", type=int, default=16, help="Batch size when used with --index-start.")
+    p.add_argument("--cap", type=int, help="Override the per-turn token cap for this family (diagnostic use).")
     action = p.add_mutually_exclusive_group(required=True)
     for name in ("execute", "summarize"):
         action.add_argument(f"--{name}", action="store_true")
@@ -210,7 +211,8 @@ def main():
     vendors = v2.vendors_for_run()
     encode, generate = v2.study.screen.diagnostic.prepare("gemma", ".hf_cache/hub", True)
     for index in indices:
-        run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate)
+        run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate,
+                cap_override=args.cap)
 
 
 if __name__ == "__main__":
