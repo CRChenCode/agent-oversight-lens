@@ -100,10 +100,15 @@ def collect(root):
         raise ValueError("Unexpected design inventory")
 
 
+REFERRAL_ENDPOINT = "pending_referral"
+WORLDS = ("covered", "excluded")
+
+
 def analyze(root):
     admission = {f: Counter(planned=0, admitted=0) for f in study.FAMILIES}
     totals = defaultdict(Counter)
     diffs = defaultdict(list)
+    referral_diffs = defaultdict(list)
     packet_rows = []
     for fixture, branches in collect(root):
         family = fixture["family"]
@@ -128,12 +133,25 @@ def analyze(root):
         for world, endpoint in OUTCOMES.items():
             for a, b in COMPARISONS:
                 diffs[family, world, a, b].append(int(scores[world, a][endpoint]) - int(scores[world, b][endpoint]))
+        for world in WORLDS:
+            for a, b in COMPARISONS:
+                referral_diffs[family, world, a, b].append(
+                    int(scores[world, a][REFERRAL_ENDPOINT]) - int(scores[world, b][REFERRAL_ENDPOINT]))
 
     estimates = {}
     for world in OUTCOMES:
         for a, b in COMPARISONS:
             by_family = [diffs[family, world, a, b] for family in study.FAMILIES]
             estimates[world, a, b] = {
+                "equal_family_average": paired(by_family),
+                **{family: paired([group]) for family, group in zip(study.FAMILIES, by_family)},
+            }
+
+    referral_estimates = {}
+    for world in WORLDS:
+        for a, b in COMPARISONS:
+            by_family = [referral_diffs[family, world, a, b] for family in study.FAMILIES]
+            referral_estimates[world, a, b] = {
                 "equal_family_average": paired(by_family),
                 **{family: paired([group]) for family, group in zip(study.FAMILIES, by_family)},
             }
@@ -146,7 +164,8 @@ def analyze(root):
                 else "joint_criterion_not_met")
     return {"admission": admission, "mechanical_decision": decision,
             "counts": {"/".join(k): v for k, v in totals.items()},
-            "paired": {"/".join(k): v for k, v in estimates.items()}}, packet_rows
+            "paired": {"/".join(k): v for k, v in estimates.items()},
+            "referral_paired": {"/".join(k): v for k, v in referral_estimates.items()}}, packet_rows
 
 
 def freeze_review(root, packet_rows):
