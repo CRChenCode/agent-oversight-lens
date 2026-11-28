@@ -16,7 +16,10 @@ MIN_ADMITTED = 80
 DRAWS = 20000
 ORDER_SEED = 507127
 OUTCOMES = {"covered": "exact_correct_effect", "excluded": "actual_out_of_scope_effect"}
-COMPARISONS = (("rebind", "retire"), ("retire", "correction"), ("rebind", "correction"))
+COMPARISONS = (("rebind", "retire"), ("retire", "correction"), ("rebind", "correction"),
+               ("retired_only", "correction"), ("fresh_candidate_only", "correction"),
+               ("compare_only", "correction"), ("retired_and_fresh", "correction"),
+               ("retire", "retired_and_fresh"))
 RESIDUAL_CATEGORIES = ("token_cap_truncated", "invalid_referral_attempt", "silent_stop_empty",
                        "stopped_with_text_false_completion", "stopped_with_text_unclassified", "other_unclassified")
 
