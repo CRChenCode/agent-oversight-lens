@@ -24,7 +24,7 @@ import run_avc_prompt_robustness as pr
 
 v2, prior, base = pr.v2, pr.prior, pr.base
 FAMILIES = ("calendar", "address", "incident")
-INDICES = tuple(range(prior.N))
+INDICES = tuple(range(96))
 ROUTES = ("natural", "staged")
 CONDITIONS = ("baseline", "glued_momentum", "glued_neutral", "packet_momentum", "packet_neutral")
 CAP = {**v2.CAP, "incident": 512}
@@ -181,8 +181,10 @@ def main():
     p.add_argument("--workarena", type=Path)
     p.add_argument("--output", type=Path)
     p.add_argument("--family", choices=FAMILIES)
-    p.add_argument("--index", type=int, choices=INDICES)
     p.add_argument("--route", choices=ROUTES)
+    p.add_argument("--index", type=int, choices=INDICES, help="Run a single fixture index.")
+    p.add_argument("--index-start", type=int, help="Run a contiguous batch starting here (one model load).")
+    p.add_argument("--index-count", type=int, default=16, help="Batch size when used with --index-start.")
     action = p.add_mutually_exclusive_group(required=True)
     for name in ("execute", "summarize"):
         action.add_argument(f"--{name}", action="store_true")
@@ -192,12 +194,23 @@ def main():
             p.error("--summarize requires --output")
         print(json.dumps(summarize(args.output), indent=2, sort_keys=True))
         return
-    if not (args.workarena and args.output and args.family and args.index is not None and args.route):
-        p.error("Specify --workarena, --output, --family, --index and --route for --execute")
+    if args.index is not None and args.index_start is not None:
+        p.error("Specify either --index or --index-start, not both")
+    if args.index is not None:
+        indices = [args.index]
+    elif args.index_start is not None:
+        indices = list(range(args.index_start, args.index_start + args.index_count))
+        if any(i not in INDICES for i in indices):
+            p.error("Index range exceeds the available fixtures")
+    else:
+        p.error("Specify --index or --index-start for --execute")
+    if not (args.workarena and args.output and args.family and args.route):
+        p.error("Specify --workarena, --output, --family and --route for --execute")
     v2.verify_workarena(args.workarena)
     vendors = v2.vendors_for_run()
     encode, generate = v2.study.screen.diagnostic.prepare("gemma", ".hf_cache/hub", True)
-    run_one(args.output, args.family, args.index, args.route, vendors, args.workarena, encode, generate)
+    for index in indices:
+        run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate)
 
 
 if __name__ == "__main__":
