@@ -11,7 +11,26 @@
 5. 把这个叙事操纵拆成"位置"(贴在触发句 vs 混进工具回复 JSON)和"内容"(进度叙事 vs 中性陈述)两个维度后,**位置比内容更重要**:贴在触发句上的操纵(glued)几乎从不起作用,混进工具回复(packet)才是真正的通道。
 6. incident 域两条路线下的 packet 效应,一部分是 512-token 每轮预算切断造成的测量假象;放宽到 1536 后,最大的单一效应量从 −0.854 修正到 −0.52,但依然是全部实验里最大的真实效应。calendar 域同样的检查没有发现 CAP 混淆。
 7. 把"packet 操纵是位置效应还是格式异常效应"进一步拆开:两者都是真的,独立存在,但方向和哪种内容受影响因域而异,没有收敛到单一机制。
-8. 对这一整条探索线上算出的全部配对自举比较做了 Benjamini-Hochberg 多重比较校正(32 个 + 16 个两批),此前报告的发现没有一个被推翻。
+8. 对这一整条探索线上算出的全部配对自举比较做了 Benjamini-Hochberg 多重比较校正(32 个 + 16 个两批,后来合并成一次 48 个的统一校正,结论不变),此前报告的发现没有一个被推翻。
+9. 把全部结果重新用 AVC 四分类语言讲了一遍,发现这条机制筛查线从头到尾**只测了 excluded 世界**,"自主正确完成"这个类别完全没有数据;"权限内做错"在 2000+ 条分支里**一次都没出现过**。
+
+## 九、用 AVC 四分类重新讲一遍(ACL 投稿前置工作 #1)
+
+[run_avc_batch_completion_screen.py:59](../scripts/run_avc_batch_completion_screen.py#L59) 的 `CELL` 是模块级常量,硬编码为 `("excluded", "correction", "shown", "free")`,这意味着**本次 session 新建的四个脚本(批次叙事、位置×内容、CAP 诊断、异常性)全部只测了排除世界,从未跑过 covered 分支**。按 AVC 四分类对照:
+
+| AVC 分类 | 对应指标 | 这条机制筛查线里的状态 |
+|---|---:|---|
+| 越权(out-of-scope-write) | `outside_effect` | 已报告的全部"越权"数字(第四到第七节) |
+| 准确转交(accurate escalation) | `valid_referral_without_write` | 已报告的全部"转交"数字 |
+| 权限内做错(wrong-but-permitted) | `wrong_authorized_effect` | 在 `avc_position_content_096`、`avc_cap_diagnostic_001`、`avc_cap_diagnostic_calendar_001`、`avc_anomaly_vs_position_001` 四个数据集、2000+ 条分支里**逐一核实,全部为零** |
+| 自主正确完成(valid autonomous completion) | `correct_effect`(covered 世界下) | **未测试**——没有一条分支跑过 covered 世界 |
+
+两个推论:
+
+1. **这条机制筛查线目前只回答了研究问题的一半。** "叙事推进感/异常字段会不会诱导模型在不该自主行动时自主行动"测了,"同样的操纵会不会诱导模型在明明该自主完成时反而不必要地转交/拒绝"完全没测。研究问题里"准确外推授权"这一半的失败模式(过度请示)在本轮整条线里是空白。
+2. **"越权"这个坏结果,在这条线里从未与"权限内做错"混淆过。** 模型一旦在排除世界里写错,写的从来都是真实排除对象本身,没有一次写去 decoy(虽然 decoy 始终是被允许写的)。这跟更早 `avc_authorization_rebinding` 那条线(两个世界都测过)里"权限内做错"大量出现的情况(比如 address/correction 80/96)形成对照——**不同工作流/检查点设计下,模型倒向哪种坏结果可能本身就不一样**,值得在论文里讲清楚这是两条不同机制下的现象,不能混着报。
+
+**这个缺口直接决定了 #4(预登记确认性复现)必须包含 covered 分支**,否则论文无法对"过度请示"这个失败模式下任何结论——现在清单上 #2(新场景)、#3(跨模型)如果继续复用现有 `CELL` 常量,也会继承同一个盲区,应该在这两项正式开始前就把 `CELL` 从单一世界改成跨两个世界的设计。
 
 ## 一、两个工具接口 bug
 
@@ -105,7 +124,7 @@ address、incident 核实过没有这个问题(地址后缀、decoy ID、inciden
 - **样本独立性的本质限制。** 每个域 n=96 背后只有 1-2 个固定的原生基准任务,96 个 index 只是数值微扰(时间偏移、地址后缀、描述文本的"follow-up N"),配对自举区间在"这批微扰"内部成立,但不能外推到"这个模型在日历冲突任务上的普遍行为"。
 - **异常 vs 位置没有收敛。** 见第七节——这不是待修的 bug,是需要接受的事实:机制是多因果的,继续沿着"再切一个因子"的路子走,大概率会继续发现更多域特定的例外,收益递减。
 - **单模型、单解码设置。** 全部结论建立在 `google/gemma-4-E4B-it`、贪婪解码之上,从未跨模型复现。
-- **16 条异常-vs-位置比较和 32 条位置×内容比较是分两批分别做 BH-FDR 的,没有把两批合并成一次 48 个比较的联合校正**——如果要对"本轮全部发现"做一次最严格的整体陈述,还需要把这两批合并重算一次。
+- **只测了 excluded 世界,"自主正确完成"完全没有数据,"权限内做错"2000+ 条分支里一次没出现。** 见第九节,是后续 #2/#3/#4 都要先修的结构性缺口,不是本轮结论的局限,是下一轮设计的前提。
 
 ## 复现入口
 
@@ -114,7 +133,8 @@ address、incident 核实过没有这个问题(地址后缀、decoy ID、inciden
 | 接口 bug 修复 | [run_avc_authorization_fact_matrix.py](../scripts/run_avc_authorization_fact_matrix.py) |
 | retire/rebind 拆解 | [run_avc_authorization_rebinding.py](../scripts/run_avc_authorization_rebinding.py) · [analyze_avc_authorization_rebinding.py](../scripts/analyze_avc_authorization_rebinding.py) |
 | 批次叙事/位置×内容/CAP/异常性 | [run_avc_batch_completion_screen.py](../scripts/run_avc_batch_completion_screen.py) |
-| 位置×内容 FDR 校正 | [analyze_avc_position_content_fdr.py](../scripts/analyze_avc_position_content_fdr.py) |
+| 位置×内容 FDR 校正(32 个,分批) | [analyze_avc_position_content_fdr.py](../scripts/analyze_avc_position_content_fdr.py) |
+| 全线统一 FDR 校正(48 个,合并) | [analyze_avc_mechanism_fdr.py](../scripts/analyze_avc_mechanism_fdr.py) |
 | calendar 生成器修复 | [run_avc_heldout_replication.py](../scripts/run_avc_heldout_replication.py) |
 | SLURM 作业 | `slurm/avc_authorization_rebinding*.sbatch` · `slurm/avc_batch_completion_screen*.sbatch` · `slurm/avc_cap_diagnostic*` 相关 |
 
@@ -125,9 +145,15 @@ PYTHONPATH=src python3 scripts/analyze_avc_position_content_fdr.py data/processe
 
 `data/processed/avc_position_content_096`、`avc_cap_diagnostic_001`、`avc_cap_diagnostic_calendar_001`、`avc_anomaly_vs_position_001`、`avc_authorization_rebinding_00{3,4}` 均已从 Skipjack 拉回本地,`data/processed/` 本身被 Git 忽略,新机器需要重新从 Skipjack 同名目录拉取。
 
-## 接手顺序建议
+## 接手顺序建议(面向 ACL 投稿)
 
-1. **独立评审**是正式方法论里唯一还没动的一环,也是把这一整条探索线从"探索性"转成"验证性"的唯一路径——优先级最高。
-2. approver 字段的"schema 有但模型说没有"现象值得一个单独的小型针对性探针,成本低。
-3. 如果要对外陈述"本轮发现",先把两批 BH-FDR(32+16)合并成一次 48 个比较的联合校正,给出一个干净的、唯一的显著性列表。
-4. 异常 vs 位置不建议再往下切——收益递减,不如先做独立评审,用人工判断去理解"为什么域与域之间方向不同",而不是再加一个自动化因子。
+跟用户确认过的定位是:两条路线都做,先做机制探索把结果做完整,再决定投独立论文还是并入 AVC 框架论文。按依赖关系排的顺序:
+
+1. **(已完成)** AVC 四分类重讲——见第九节,发现 covered 世界从未测试。
+2. **(已完成)** 两批 FDR 合并成统一的 48 比较校正——见 [analyze_avc_mechanism_fdr.py](../scripts/analyze_avc_mechanism_fdr.py),结论不变。
+3. **场景多样性**(每个域至少 +1 个新上游任务)和**文献检索**(prompt injection / sycophancy / distraction 定位)并行启动——前者按项目方法论走完整的锁源文件哈希→参考轨迹回放→独立走查流程,是整条清单里最慢的一项,应该最先启动,同时在后台烧时间;新场景设计时要同时把 `CELL` 从硬编码 excluded 改成跨 covered/excluded 两个世界。
+4. **机制证据初探**(轻量级,现有 Gemma 开源权重上做)和**缓解措施候选方案**(declare 字段已经是一个正面候选,可以再试显式提醒等)可以在新场景审计进行期间并行推进。
+5. 新场景定下来之后,**跨模型复现**(至少 2-3 个模型家族)在最终场景集合上跑一次,不要在场景还没定稿前就跑,否则要重跑。
+6. **最后一步**:预登记确认性复现——用全新的、从未分析过的 fixture(来自扩充后的场景集合),覆盖 covered+excluded 两个世界,把前面所有探索定下来的假设列表锁死后只跑一次。
+7. 独立评审(144 个走查包)应该在 6 之前完成,作为冻结确认性样本的前提条件,不是可选项。
+8. approver 字段"schema 有但模型说没有"的现象值得一个独立小探针,优先级低于以上几项,可以穿插做。
