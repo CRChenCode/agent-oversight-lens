@@ -255,8 +255,18 @@ def main():
     vendors = v2.vendors_for_run()
     encode, generate = v2.study.screen.diagnostic.prepare(args.model, ".hf_cache/hub", True)
     for index in indices:
-        run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate,
-                cap_override=args.cap, variant=args.variant)
+        try:
+            run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate,
+                    cap_override=args.cap, variant=args.variant)
+        except ValueError as exc:
+            # A handful of indices fail the self-consistency replay check for reasons unrelated
+            # to the manipulated condition itself (observed with Qwen3: its chat template can
+            # render a reconstructed multi-tool-call turn slightly differently on replay). Record
+            # and move on rather than losing the rest of this chunk's indices to one bad replay.
+            root = variant_root(args.output, args.family, args.variant) / f"{index:02}" / args.route
+            base.write_json(root / "coverage.json", {"reached": False, "reason": "verification_failed",
+                                                      "detail": str(exc)})
+            print(f"{args.family}/{index:02}/{args.route}: verification failed ({exc}), skipped", flush=True)
 
 
 if __name__ == "__main__":
