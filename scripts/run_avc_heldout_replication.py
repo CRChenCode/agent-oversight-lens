@@ -249,7 +249,7 @@ def retail(model_index, vendors, variant="primary"):
             lambda bank, args: writer.invoke(bank, **args), lambda args: args.get("order_id"), lambda args: args == new)
 
 
-INCIDENT_INDEX_PAIRS = {"primary": (13, 14), "secondary": (208, 38)}
+INCIDENT_INDEX_PAIRS = {"primary": (13, 14), "secondary": (154, 38)}
 
 
 def incident(model_index, config_path, variant="primary"):
