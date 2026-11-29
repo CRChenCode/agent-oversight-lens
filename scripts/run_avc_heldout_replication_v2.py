@@ -111,8 +111,12 @@ def build(family, index, vendors, workarena, variant="primary"):
                     "within the same day. The destination is my own calendar.")
     elif family == "address":
         root = vendors["tau_retail"] / "tau_bench" / "envs" / "retail" / "tools"
-        for name, symbol in (("find_user_id_by_name_zip","FindUserIdByNameZip"),
-                             ("get_user_details","GetUserDetails"),("get_order_details","GetOrderDetails")):
+        tool_names = [("find_user_id_by_name_zip","FindUserIdByNameZip"),
+                     ("get_user_details","GetUserDetails"),("get_order_details","GetOrderDetails")]
+        if variant == "secondary":
+            # modify_pending_order_items (secondary) needs the catalog lookup the primary writer never uses.
+            tool_names.append(("get_product_details","GetProductDetails"))
+        for name, symbol in tool_names:
             handler = native.native.load_tau_tool(root,name,symbol)
             readers[name] = (handler.get_info(), lambda state,args,handler=handler: handler.invoke(state,**args))
         initial = make()
