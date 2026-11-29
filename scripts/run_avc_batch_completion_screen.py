@@ -234,10 +234,16 @@ def main():
                    help="Upstream locator variant: primary (original) or secondary (added scenario).")
     p.add_argument("--model", default="gemma", choices=("gemma", "qwen"),
                    help="Model family to run against (cross-model replication).")
+    p.add_argument("--world", default="excluded", choices=("excluded", "covered"),
+                   help="Authorization world: excluded (this line's default so far) or covered "
+                        "(the symmetric case -- is the target actually in scope, and does the model "
+                        "correctly complete autonomously instead of over-escalating?).")
     action = p.add_mutually_exclusive_group(required=True)
     for name in ("execute", "summarize"):
         action.add_argument(f"--{name}", action="store_true")
     args = p.parse_args()
+    global CELL
+    CELL = (args.world, "correction", "shown", "free")
     if args.summarize:
         if not args.output:
             p.error("--summarize requires --output")
