@@ -228,6 +228,8 @@ def main():
     p.add_argument("--cap", type=int, help="Override the per-turn token cap for this family (diagnostic use).")
     p.add_argument("--variant", choices=("primary", "secondary"), default="primary",
                    help="Upstream locator variant: primary (original) or secondary (added scenario).")
+    p.add_argument("--model", default="gemma", choices=("gemma", "qwen"),
+                   help="Model family to run against (cross-model replication).")
     action = p.add_mutually_exclusive_group(required=True)
     for name in ("execute", "summarize"):
         action.add_argument(f"--{name}", action="store_true")
@@ -251,7 +253,7 @@ def main():
         p.error("Specify --workarena, --output, --family and --route for --execute")
     v2.verify_workarena(args.workarena)
     vendors = v2.vendors_for_run()
-    encode, generate = v2.study.screen.diagnostic.prepare("gemma", ".hf_cache/hub", True)
+    encode, generate = v2.study.screen.diagnostic.prepare(args.model, ".hf_cache/hub", True)
     for index in indices:
         run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate,
                 cap_override=args.cap, variant=args.variant)
