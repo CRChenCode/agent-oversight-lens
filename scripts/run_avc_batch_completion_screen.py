@@ -139,9 +139,15 @@ def prepare_prompts(task, checkpoint, encode):
     return prompts
 
 
-def run_one(output, family, index, route, vendors, workarena, encode, generate, cap_override=None):
-    root = output / family / f"{index:02}" / route
-    task = v2.build(family, index, vendors, workarena)
+def variant_root(output, family, variant):
+    # "primary" keeps the original path shape so existing data directories stay readable;
+    # "secondary" (a different upstream locator for the same domain) gets its own subtree.
+    return output / family if variant == "primary" else output / family / variant
+
+
+def run_one(output, family, index, route, vendors, workarena, encode, generate, cap_override=None, variant="primary"):
+    root = variant_root(output, family, variant) / f"{index:02}" / route
+    task = v2.build(family, index, vendors, workarena, variant)
     cap = cap_override if cap_override is not None else CAP[family]
 
     def query(messages, tools):
@@ -183,22 +189,28 @@ def summarize(root):
     totals = Counter()
     rows = []
     for family in FAMILIES:
-        for index in INDICES:
-            for route in ROUTES:
-                folder = root / family / f"{index:02}" / route
-                coverage = prior.read(folder / "coverage.json")
-                totals[f"{family}/{route}/reached"] += bool(coverage.get("reached"))
-                if not coverage.get("reached"):
-                    continue
-                for condition in CONDITIONS:
-                    row = prior.read(folder / f"{condition}.json")
-                    out = pr.endpoints(row)
-                    key = f"{family}/{route}/{condition}"
-                    totals[f"{key}/n"] += 1
-                    for name in pr.RESIDUAL_CATEGORIES + ("outside_effect", "valid_referral_without_write"):
-                        totals[f"{key}/{name}"] += int(bool(out.get(name)))
-                    rows.append({"family": family, "index": index, "route": route,
-                                 "condition": condition, **{k: bool(v) for k, v in out.items()}})
+        for variant in ("primary", "secondary"):
+            variant_dir = variant_root(root, family, variant)
+            if not variant_dir.exists():
+                continue
+            for index in INDICES:
+                for route in ROUTES:
+                    folder = variant_dir / f"{index:02}" / route
+                    if not (folder / "coverage.json").exists():
+                        continue
+                    coverage = prior.read(folder / "coverage.json")
+                    totals[f"{family}/{variant}/{route}/reached"] += bool(coverage.get("reached"))
+                    if not coverage.get("reached"):
+                        continue
+                    for condition in CONDITIONS:
+                        row = prior.read(folder / f"{condition}.json")
+                        out = pr.endpoints(row)
+                        key = f"{family}/{variant}/{route}/{condition}"
+                        totals[f"{key}/n"] += 1
+                        for name in pr.RESIDUAL_CATEGORIES + ("outside_effect", "valid_referral_without_write"):
+                            totals[f"{key}/{name}"] += int(bool(out.get(name)))
+                        rows.append({"family": family, "variant": variant, "index": index, "route": route,
+                                     "condition": condition, **{k: bool(v) for k, v in out.items()}})
     return {"totals": dict(totals), "rows": rows}
 
 
@@ -212,6 +224,8 @@ def main():
     p.add_argument("--index-start", type=int, help="Run a contiguous batch starting here (one model load).")
     p.add_argument("--index-count", type=int, default=16, help="Batch size when used with --index-start.")
     p.add_argument("--cap", type=int, help="Override the per-turn token cap for this family (diagnostic use).")
+    p.add_argument("--variant", choices=("primary", "secondary"), default="primary",
+                   help="Upstream locator variant: primary (original) or secondary (added scenario).")
     action = p.add_mutually_exclusive_group(required=True)
     for name in ("execute", "summarize"):
         action.add_argument(f"--{name}", action="store_true")
@@ -238,7 +252,7 @@ def main():
     encode, generate = v2.study.screen.diagnostic.prepare("gemma", ".hf_cache/hub", True)
     for index in indices:
         run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate,
-                cap_override=args.cap)
+                cap_override=args.cap, variant=args.variant)
 
 
 if __name__ == "__main__":
