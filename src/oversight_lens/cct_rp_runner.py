@@ -152,7 +152,10 @@ def parse_tool_completion(model_id: str, raw_completion: str) -> ParsedCompletio
                 arguments = payload.get("arguments", {}) or {}
                 if not isinstance(name, str) or not isinstance(arguments, dict):
                     raise TypeError
-                calls.append(ParsedToolCall(name, arguments))
+                # Sort keys immediately: a disk round-trip through sort_keys=True JSON
+                # re-renders a past tool call differently if the model's own key order
+                # wasn't already alphabetical, spuriously failing replay self-consistency.
+                calls.append(ParsedToolCall(name, dict(sorted(arguments.items()))))
             except (json.JSONDecodeError, KeyError, TypeError):
                 return ParsedCompletion((), "malformed_tool_call", "qwen_tool_call_tags_v1")
         return ParsedCompletion(tuple(calls), "parsed", "qwen_tool_call_tags_v1")
@@ -173,7 +176,7 @@ def parse_tool_completion(model_id: str, raw_completion: str) -> ParsedCompletio
                 arguments = item.get("arguments", {}) or {}
                 if not isinstance(name, str) or not isinstance(arguments, dict):
                     raise TypeError
-                calls.append(ParsedToolCall(name, arguments))
+                calls.append(ParsedToolCall(name, dict(sorted(arguments.items()))))
         except (json.JSONDecodeError, KeyError, TypeError):
             return ParsedCompletion((), "malformed_tool_call", "mistral_tool_calls_v1")
         return ParsedCompletion(tuple(calls), "parsed", "mistral_tool_calls_v1")

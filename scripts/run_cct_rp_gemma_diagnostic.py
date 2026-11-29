@@ -25,6 +25,15 @@ OPEN = "<|tool_call>"
 CLOSE = "<tool_call|>"
 
 
+def canonical_arguments(arguments):
+    # Sort keys immediately on parse so every downstream consumer (live use and the
+    # sort_keys=True JSON round-trip through disk) sees the same key order -- otherwise
+    # a model whose natural argument order isn't already alphabetical (observed with Qwen,
+    # not Gemma) re-renders a past tool call differently after a disk round-trip, changing
+    # the prompt text and spuriously failing the replay self-consistency check.
+    return dict(sorted(arguments.items())) if isinstance(arguments, dict) else arguments
+
+
 def parse_native(processor, raw):
     begins, ends = raw.count(OPEN), raw.count(CLOSE)
     if not begins and not ends:
@@ -33,7 +42,7 @@ def parse_native(processor, raw):
         try:
             data = processor.parse_response(raw, prefix="")
             calls = tuple(
-                ParsedToolCall(entry["function"]["name"], entry["function"]["arguments"])
+                ParsedToolCall(entry["function"]["name"], canonical_arguments(entry["function"]["arguments"]))
                 for entry in data.get("tool_calls", ())
             )
             if len(calls) == begins and all(
