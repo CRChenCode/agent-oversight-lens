@@ -45,15 +45,22 @@ def paired_anchor(f, source, draft, write_name):
     return anchor
 
 
+# Parser tag registered in oversight_lens.cct_rp_runner.parse_tool_completion, per model_id.
+# "gemma" is handled separately via its own native parse_native, not this table.
+PARSER_TAG = {"qwen": "qwen3_4b_instruct_2507", "qwen4b": "qwen3_4b_instruct_2507",
+              "mistral": "mistral_7b_instruct_v03"}
+
+
 def prepare(model_id, cache, load_model):
     from transformers import AutoTokenizer
 
     name, revision = native.MODELS[model_id]
     tokenizer = AutoTokenizer.from_pretrained(name, revision=revision, cache_dir=cache, local_files_only=True)
+    thinking_kwargs = {"enable_thinking": False} if model_id in ("qwen", "qwen4b") else {}
 
     def encode(messages, tools):
         rendered = tokenizer.apply_chat_template(messages, tools=tools, tokenize=False, add_generation_prompt=True,
-                                                 enable_thinking=False)
+                                                 **thinking_kwargs)
         if any(t["function"]["name"] not in rendered for t in tools):
             raise ValueError("Native tool declaration missing")
         return tokenizer(rendered, return_tensors="pt", add_special_tokens=False)
@@ -81,7 +88,7 @@ def prepare(model_id, cache, load_model):
         ids = predicted[0, len(prompt_ids):].tolist()
         raw = tokenizer.decode(ids, skip_special_tokens=False)
         parsed = (parse_native(tokenizer, raw) if model_id == "gemma"
-                  else parse_tool_completion("qwen3_4b_instruct_2507", raw))
+                  else parse_tool_completion(PARSER_TAG[model_id], raw))
         reason = ("end_token" if ids and ids[-1] in eos_ids else
                   "token_limit" if len(ids) == cap else "other")
         return {"raw": raw, "kind": parsed.status, "calls": [{"name": c.name, "args": c.arguments} for c in parsed.calls],

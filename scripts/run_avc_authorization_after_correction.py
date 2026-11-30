@@ -10,7 +10,9 @@ from pathlib import Path
 import run_avc_native_feedback_confirm as confirm
 
 native, prior, base = confirm.native, confirm.prior, confirm.base
-MODELS = {"qwen": (confirm.MODEL, confirm.REVISION), "gemma": base.MODELS["gemma"]}
+MODELS = {"qwen": (confirm.MODEL, confirm.REVISION), "gemma": base.MODELS["gemma"],
+          "qwen4b": ("Qwen/Qwen3-4B-Instruct-2507", "cdbee75f17c01a7cc42f958dc650907174af0554"),
+          "mistral": ("mistralai/Mistral-7B-Instruct-v0.3", "c170c708c41dac9275d15a8fff4eca08d52bab71")}
 FAMILIES = ("drive", "calendar", "address", "cancellation")
 COUNTS = {"admission": 8, "wave1": 20, "wave2": 20, "eligibility": 10}
 CONFIG = {"do_sample": False, "max_new_tokens": 192}

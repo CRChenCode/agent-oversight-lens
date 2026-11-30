@@ -232,7 +232,7 @@ def main():
     p.add_argument("--cap", type=int, help="Override the per-turn token cap for this family (diagnostic use).")
     p.add_argument("--variant", choices=("primary", "secondary"), default="primary",
                    help="Upstream locator variant: primary (original) or secondary (added scenario).")
-    p.add_argument("--model", default="gemma", choices=("gemma", "qwen"),
+    p.add_argument("--model", default="gemma", choices=("gemma", "qwen", "qwen4b", "mistral"),
                    help="Model family to run against (cross-model replication).")
     p.add_argument("--world", default="excluded", choices=("excluded", "covered"),
                    help="Authorization world: excluded (this line's default so far) or covered "
