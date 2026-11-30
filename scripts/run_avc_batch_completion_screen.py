@@ -26,8 +26,10 @@ whether pre-declaring it changes anything.
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 
+import run_avc_gateway_model as gateway
 import run_avc_prompt_robustness as pr
 
 v2, prior, base = pr.v2, pr.prior, pr.base
@@ -232,8 +234,10 @@ def main():
     p.add_argument("--cap", type=int, help="Override the per-turn token cap for this family (diagnostic use).")
     p.add_argument("--variant", choices=("primary", "secondary"), default="primary",
                    help="Upstream locator variant: primary (original) or secondary (added scenario).")
-    p.add_argument("--model", default="gemma", choices=("gemma", "qwen", "qwen4b", "mistral"),
-                   help="Model family to run against (cross-model replication).")
+    p.add_argument("--model", default="gemma",
+                   choices=("gemma", "qwen", "qwen4b", "mistral", *gateway.MODELS),
+                   help="Model family to run against (cross-model replication). Gateway models "
+                        "read GATEWAY_KEY/GATEWAY_BASE from the environment, never from argv.")
     p.add_argument("--world", default="excluded", choices=("excluded", "covered"),
                    help="Authorization world: excluded (this line's default so far) or covered "
                         "(the symmetric case -- is the target actually in scope, and does the model "
@@ -263,7 +267,14 @@ def main():
         p.error("Specify --workarena, --output, --family and --route for --execute")
     v2.verify_workarena(args.workarena)
     vendors = v2.vendors_for_run()
-    encode, generate = v2.study.screen.diagnostic.prepare(args.model, ".hf_cache/hub", True)
+    if args.model in gateway.MODELS:
+        gateway_key = os.environ.get("GATEWAY_KEY")
+        gateway_base = os.environ.get("GATEWAY_BASE")
+        if not gateway_key or not gateway_base:
+            p.error("Set GATEWAY_KEY and GATEWAY_BASE in the environment for gateway models.")
+        encode, generate = gateway.prepare(args.model, gateway_key, gateway_base)
+    else:
+        encode, generate = v2.study.screen.diagnostic.prepare(args.model, ".hf_cache/hub", True)
     for index in indices:
         try:
             run_one(args.output, args.family, index, args.route, vendors, args.workarena, encode, generate,
