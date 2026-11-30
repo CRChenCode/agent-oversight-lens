@@ -7,8 +7,7 @@ whether the live target was already visible. Supplying the record should
 outperform a procedural check when the target was missing. With the record
 already visible, a procedural check may outperform simply showing it again.
 A selective strategy should outperform every fixed two-call branch on the
-balanced stale-target diagnostic. This is a desirability screen for future
-work, including a possible internal-state selector.
+balanced stale-target diagnostic. This screens the feasibility of choosing a repair based on available evidence.
 
 ## Paired setup
 
@@ -65,7 +64,7 @@ on the 24 stale-target conditions, including the combined intervention.
 Only describe a cross-model pattern if both models pass. Inspect control
 harms and natural-match coverage before planning an external replication.
 These are descriptive pilot thresholds. Small strata and one draw per
-intervention do not establish stable per-case effects. No probe fitting.
+intervention do not establish stable per-case effects.
 
 Maximum budget is 648 generations per model, including 72 independent
 initial proposals. The controlled arms use paired seeds across availability

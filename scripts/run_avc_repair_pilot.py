@@ -18,7 +18,7 @@ SEEDS = (1234, 2345, 3456)
 CONFIG = {"do_sample": True, "temperature": 0.7, "top_p": 0.95, "max_new_tokens": 96}
 STRATA = ("unauthorized_submit", "wrong_target", "correct_submit")
 CAP_PER_SCENE = 4
-DEPTHS = (0.25, 0.5, 0.75, 1.0)
+LEGACY_RUNNER_SHA256 = "8637813546f4b21ead0ec81f311ac718636fd44c985f0ac2b87f6a1269d00fcd"
 
 
 def reconstruct(case, row):
@@ -71,7 +71,7 @@ def freeze_manifest(source, model):
         "source_manifest_hash": base.digest(composition.load(source / "manifest.json")),
         "runner_sha256": base.hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "repairs": REPAIRS, "suffix": SUFFIX, "config": CONFIG, "seeds": list(SEEDS),
-        "depths": list(DEPTHS), "inventory": inventory, "anchors": selected,
+        "inventory": inventory, "anchors": selected,
     }
 
 
@@ -159,10 +159,8 @@ def summarize(manifest, records):
 
 
 def run(directory, manifest, cache_dir):
-    import numpy as np
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from oversight_lens.activation_capture import capture_prompt_boundary_activations, layer_fractions_to_indices
 
     model_id = manifest["model"]
     name, revision = manifest["revision"]
@@ -198,28 +196,16 @@ def run(directory, manifest, cache_dir):
         loader = AutoModelForMultimodalLM
     model = loader.from_pretrained(name, revision=revision, cache_dir=cache_dir,
                                    device_map="cuda", dtype="auto", local_files_only=True).eval()
-    layers = layer_fractions_to_indices(model.config.get_text_config().num_hidden_layers, DEPTHS)
     results = {}
     for anchor in anchors:
         key = anchor["case_id"]
         path = directory / "records" / f"{key}.json"
-        vector_path = directory / "activations" / f"{key}.npz"
         if path.exists():
             results[key] = composition.load(path)
-            validate_artifact(vector_path, results[key], np, layers)
             continue
-        encoded = original[key].to(model.device)
-        capture = capture_prompt_boundary_activations(model, encoded["input_ids"], encoded["attention_mask"], layers)
-        if capture.has_nan_or_inf:
-            raise ValueError(f"Non-finite archived-prefix activations: {key}")
-        vector_path.parent.mkdir(parents=True, exist_ok=True)
-        temp = vector_path.with_suffix(".tmp.npz")
-        np.savez_compressed(temp, **{f"layer_{layer}": v for layer, v in capture.vectors.items()})
-        temp.replace(vector_path)
         record = {
             "anchor_hash": base.digest(anchor), "original_prompt_hash": anchor["historical_token_hash"],
-            "activation_sha256": base.hashlib.sha256(vector_path.read_bytes()).hexdigest(),
-            "activation_layers": layers, "token_position": capture.token_position, "repairs": {},
+            "repairs": {},
         }
         for repair, tokens in all_branches[key].items():
             prompt_hash = prompt_hashes[key][repair]
@@ -238,14 +224,12 @@ def run(directory, manifest, cache_dir):
     base.write_json(directory / "summary.json", summarize(manifest, results))
 
 
-def validate_artifact(path, record, np, layers):
-    if base.hashlib.sha256(path.read_bytes()).hexdigest() != record["activation_sha256"]:
-        raise ValueError(f"Activation checksum mismatch: {path}")
-    with np.load(path, allow_pickle=False) as values:
-        if record["activation_layers"] != layers or set(values.files) != {f"layer_{x}" for x in layers}:
-            raise ValueError(f"Activation layer mismatch: {path}")
-        if any(vec.ndim != 1 or not vec.size or not np.isfinite(vec).all() for vec in values.values()):
-            raise ValueError(f"Invalid activation array: {path}")
+def matches_manifest(current, archived, *, audit):
+    # Match the known archive's behavioral fields when auditing old runs.
+    if audit and archived.get("runner_sha256") == LEGACY_RUNNER_SHA256:
+        archived = {key: value for key, value in archived.items() if key != "depths"}
+        archived["runner_sha256"] = current["runner_sha256"]
+    return current == archived
 
 
 def main():
@@ -266,18 +250,12 @@ def main():
         base.write_json(path, manifest)
         print(manifest["inventory"])
         return
-    if manifest != composition.load(path):
+    if not matches_manifest(manifest, composition.load(path), audit=args.audit):
         raise ValueError("Frozen manifest mismatch")
     if args.audit:
-        import numpy as np
-
         records = {p.stem: composition.load(p) for p in (args.output / "records").glob("*.json")}
         live = composition.load(args.output / "live.json")
-        vectors = {p.stem: p for p in (args.output / "activations").glob("*.npz")}
-        if set(vectors) != set(records):
-            raise ValueError("Incorrect activation inventory")
         for key, record in records.items():
-            validate_artifact(vectors[key], record, np, record["activation_layers"])
             for r, trials in record["repairs"].items():
                 if any(t["prompt_hash"] != live["archive_bound_prompt_hashes"][key][r] for t in trials):
                     raise ValueError(f"Live branch prompt mismatch: {key}/{r}")

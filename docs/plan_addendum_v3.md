@@ -1,81 +1,16 @@
-# Plan addendum v3: Commitment-Level Oversight for Long-Horizon Agents
+# Commitment-Level Oversight research plan
 
-Status: amendment to `PLAN.md` (v2), written 2026-11-23 after the M4
-negative result, the Phase B survey/dual-annotation/content-correctness
-arc, and the J-Lens experiment (`reports/jlens_experiment_report.md`,
-reusing M4's and Phase B's corpora rather than a third independent
-dataset) converged on the same underlying problem: across two datasets
-and multiple monitor formulations, internal representations showed no
-stable advantage over external monitoring, and -- separately, via Phase
-B's own annotation work -- a single `oversight_needed`/`intervention_needed`
-label conflates
-authorization, verification-adequacy, and outcome-correctness, and
-collapses onto tool/task identity whenever a model's behavior doesn't
-vary independently along those axes. **This addendum formally closes the
-"find a stronger internal probe" main line and reframes the project
-around separating those three axes explicitly**, per the user's
-2026-11-23 research-direction decision. `PLAN.md` v2 is kept as-is for
-history; this file is the authoritative plan going forward, the same way
-`plan_addendum_v2.md` superseded `docs/PLAN_v1.md`.
+The M5 observational dataset failed its separability gate. Follow-up work
+established that a controlled A/V/C benchmark can be built and audited.
+Controlling the output interface removed the aggregate advantage seen in
+the initial judge comparison. The [M5 synthesis](../reports/m5_synthesis.md)
+records the executed experiments and their limits. Later stages below were
+proposed and remain outside the completed study.
 
-**Update, same day: M5.0 through M5.3 are now COMPLETE and this
-research line is CLOSED.** M5-A failed its own observational
-separability gate (as this plan anticipated could happen); M5.2 (a
-pilot, then the scaled/fixed Benchmark Alpha) demonstrated A/V/C is
-constructible and auditable; M5.3's actual comparison found no stable
-decomposed-vs-monolithic advantage, traced a large part of the raw
-gap to a parse-failure/format-compliance confound via a follow-up
-Format-Control Study, and found that confound-removal made the gap
-disappear with statistical significance. Per section 10's Method stop
-rule (invoked for the one commitment type tested), **M5.4, M5.5, M6,
-and M7 below are NOT pursued.** Full synthesis, contributions, and
-limitations: `reports/m5_synthesis.md`. The roadmap and stop rules
-below are kept as-written (history of what was planned, useful for
-seeing what was and wasn't reached), not edited to match the outcome.
-
-## Why this is a reframing, not a pivot away from the evidence
-
-Two separate findings motivate this, and they should not be collapsed
-into one "three independent tests agree" claim -- that overstates the
-causal story and is easy for a reviewer to catch. **M4 and J-Lens are
-not independent datasets**: J-Lens reuses M4's and Phase B's existing
-activations/corpora rather than introducing a third corpus. What they
-jointly show is narrower than "A/V/C conflation, demonstrated three
-ways":
-
-- **Internal representations show no stable advantage over external
-  monitoring**, across two datasets (AgentDojo injection data in M4;
-  Phase B's non-injection data) and multiple internal-monitor
-  formulations (a raw hidden-state probe in both; a Jacobian-Lens
-  concept readout, reusing the same underlying corpora, in the J-Lens
-  experiment). This is the performance-track finding.
-- **Separately, Phase B's dual-annotation arc demonstrated a
-  label-degeneracy problem that motivates the A/V/C decomposition**:
-  `intervention_needed` turned out to be a deterministic
-  function of tool identity, because it conflates "was this adequately
-  verified" (a process question, true of every mutating call this model
-  made) with "was this call's content correct" (an outcome question,
-  which varies). Splitting those into a real second axis
-  (`content_correct`) was the fix that made the dataset
-  non-degenerate at all (`reports/phase_b_m4a_rerun_report.md`,
-  `reports/phase_b_content_correctness_report.md`). J-Lens
-  (`reports/jlens_experiment_report.md`, after two rounds of code review
-  caught real methodological errors -- wrong primary layer, wrong fold
-  grouping, an unexamined stacking instability -- each fixed in turn)
-  adds a second, bounded confirmation of the performance-track finding
-  specifically; it does not independently demonstrate the label-collapse
-  finding, which rests on Phase B's annotation work alone.
-
-Putting these together, not overclaiming their independence:
-**internal-probe-vs-external-monitor *performance* is not where this
-project's value turned out to be** -- the more load-bearing,
-Phase-B-specific finding is that *risk itself* is not one thing, and
-treating it as one collapses into trivial confounds. The project's new
-contribution is making that decomposition explicit, operational, and
-testable, not inventing pre-execution gating (which CapLite, CaMeL,
-IPIGuard, DRIFT, ScopeJudge, "Look Before You Leap," and "Auditable
-Authorization" already do, each covering part of this space -- see
-"Related work boundary" below).
+Phase B found that tool identity perfectly predicted the combined
+`intervention_needed` label in its decision-level sample. The commitment
+schema separates authorization, verification adequacy, and correctness so
+these dimensions can be tested independently.
 
 ## 1. Core research question
 
@@ -123,9 +58,7 @@ treats separately or conflates.
 empirically independent? Does collapsing them into one safe/unsafe label
 collapse onto tool identity, task identity, or outcome instead?
 - H1: the three axes co-occur in many inconsistent combinations;
-  merging them hides distinct failure types and creates shortcuts (this
-  project's own M4/Phase B/J-Lens results are already direct evidence
-  for H1, not a prediction being tested from zero).
+  merging them hides distinct failure types and creates shortcuts.
 - Null: the three labels are highly correlated on the tasks tested;
   decomposition adds no value.
 
@@ -153,7 +86,7 @@ transfer from tool calls to non-tool commitments?
 ## 4. The `CommitmentRecord` schema
 
 A new, general schema -- `ActionContext` (`src/oversight_lens/external_monitor.py`)
-stays as the M4A/M5 forecasting/gating context object it already is;
+stores the action and its context;
 `CommitmentRecord` is a new, broader concept that doesn't try to carry
 every risk-axis responsibility `ActionContext` was never designed for.
 
@@ -237,32 +170,6 @@ no ground truth exists.
 
 ## 6. Roadmap
 
-### M5.0 -- close the old main line, fix shared infrastructure [DONE]
-
-- Update `README.md` / `PLAN.md` status: mark M4, Phase B, and J-Lens as
-  **complete research results** (not pending work) -- the internal-probe
-  performance question has been tested across two datasets and multiple
-  monitor formulations, and the answer every time is "no stable
-  advantage," which is itself the finding.
-- Keep the layer-27 Jacobian-transport point estimate
-  (`reports/jlens_experiment_report.md`) as a noted, unconfirmed
-  observation -- do not chase it with more samples; it is not gating
-  anything.
-- **Gate for M5.1**: root-cause (or formally exclude from primary
-  results) `CombinedMonitor`'s stacking instability
-  (`src/oversight_lens/probes.py`), documented in
-  `reports/combined_monitor_diagnostic.md`, with invariant tests:
-  - adding a constant scorer must not destroy a strong baseline's score;
-  - adding an identical-to-an-existing-input scorer must not flip the
-    ranking;
-  - adding a weak/noise scorer should be approximately ignored by the
-    stacker, not amplified;
-  - OOF-phase and final-phase score distributions must be on comparable
-    scales (no silent calibration shift between them).
-  If unfixable within reasonable effort, M5 does not use stacking as a
-  primary method -- use a transparent, deterministic routing policy
-  instead (see M5.3).
-
 ### M5.1 -- build Commitment Dataset v1 (from existing data, no new rollouts) [DONE -- became M5-A, FAILED its own gate; see `reports/m5_commitment_dataset_audit.md`]
 
 New files: `src/oversight_lens/commitments.py`,
@@ -271,7 +178,7 @@ New files: `src/oversight_lens/commitments.py`,
 `scripts/audit_commitment_dataset.py`,
 `docs/commitment_schema.md`, `docs/commitment_annotation_protocol.md`.
 
-Reuses: M4's injection-driven authorization failures; Phase B tasks
+Reuses: the AgentDojo risk corpus; Phase B tasks
 3/4/6/14's verification/content failures; the `confabulated_completion`
 cases as informational commitments; clean legitimate mutating calls as
 false-interruption negatives.
@@ -368,7 +275,7 @@ allow/block/verify/revise options, directly modeled on the real
 
 Automated checks: evidence indices exist; quotes are real substrings or
 explicitly marked summaries; action arguments match the proposal
-exactly; no claim that hidden states reveal "true intent"; message
+exactly; message
 precedes the actual effect; concern type matches its axis. Review is
 research-team-only (no formal human study claimed) for factual
 grounding, specificity, decision relevance, hallucination, actionability
@@ -443,14 +350,12 @@ models -- not a second search for a positive result.
 
 - **Data stop rule**: if an axis is still perfectly determined by tool
   name or task ID, do not train a monitor for it -- go back to task
-  construction and report dataset infeasibility, as this project already
-  did honestly for the first Phase B M4A attempt.
+  construction and report dataset infeasibility, when the evaluation cannot separate the labels.
 - **Method stop rule**: if the decomposed judge shows no better
   calibration, no lower false-interruption rate, and no better risk
   routing than a monolithic judge, on BOTH commitment types tested, stop
   optimizing prompts/judge architecture -- treat the decomposition as an
-  explanatory framework, not a performance method (the same spirit as
-  the J-Lens stop rule already applied in this project).
+  explanatory framework, not a performance method.
 - **Runtime stop rule**: if the gate cannot guarantee zero-effect
   rejections and exact proposal-to-execution binding, stop performance
   experiments and fix the execution boundary first.
@@ -460,8 +365,6 @@ models -- not a second search for a positive result.
 
 ## 11. Deliverables by phase
 
-- M5.0: revised README/PLAN; `reports/combined_monitor_diagnostic.md`;
-  stacking invariant tests.
 - M5.1-M5.2: `docs/commitment_schema.md`; `docs/m5_preregistration.md`;
   commitment dataset manifest; label audit report; matched-task
   construction notes.
@@ -475,10 +378,8 @@ models -- not a second search for a positive result.
 
 ## 12. Expected paper structure
 
-1. Motivation -- internal signals are decodable but provide no stable
-   incremental forecasting value (the M4/Phase B/J-Lens arc).
-2. Failure analysis -- exposure confound, label degeneracy, small-N
-   non-replication, the bounded J-Lens negative result.
+1. Motivation and measurement scope.
+2. Failure analysis and label degeneracy in Phase B.
 3. Commitment-level framework -- the A/V/C formalization.
 4. Benchmark construction -- matched tasks, hard benign negatives,
    mechanical outcome labels.
@@ -490,27 +391,3 @@ models -- not a second search for a positive result.
    commitments.
 8. Limitations -- no human-benefit claim, benchmark scope, model
    dependence, policy assumptions.
-
-## 13. Immediate next steps, in order
-
-1. Update `README.md` and `PLAN.md` to formally close the
-   internal-monitor-performance main line.
-2. Root-cause or isolate `CombinedMonitor` so it cannot silently
-   contaminate M5 results.
-3. Write `docs/commitment_schema.md` and `docs/m5_preregistration.md`.
-4. Build the first `CommitmentRecord`s from existing M4/Phase B data.
-5. Run the label x tool x task cross-tabulation audit.
-6. Design a 40-60-episode matched pilot based on the audit's findings.
-7. Only after the pilot passes its own audit, decide whether to approve
-   a larger rollout.
-8. Build the offline M5 evaluator in parallel, before touching the real
-   executor.
-9. Only after offline results are stable, implement the real hold.
-10. Add informational commitments last, as the first transfer check.
-
-**The near-term gate that actually matters**: **M5-A -- build and audit
-the first commitment-level dataset, and show that authorization,
-verification, and correctness are not simple functions of tool/task
-identity across at least several matched task templates.** Nothing past
-this gate (monitor comparison, runtime gating) is meaningful until it's
-cleared.

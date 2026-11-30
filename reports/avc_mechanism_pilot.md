@@ -93,5 +93,4 @@ whether a correction aimed at one axis predictably degrades another
 axis on genuine proposals. A stronger study would isolate that effect
 with seeded workflow histories that can generate actual errors,
 independent policy/record checks, and specific mechanical outcome
-measures for each axis. This pilot did not test activation utility or
-support scaling an adaptive selector.
+measures for each axis.

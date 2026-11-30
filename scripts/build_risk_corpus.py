@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
-"""Builds the M4 decision-level dataset: Stage A's 10 episodes (already
-have activations) plus a fresh run, WITH activation capture, of every
-unique positive episode found across the exploratory sweeps and a random
-sample of negatives, so there's an actual dataset to train/evaluate
-monitors on (the sweeps themselves were lightweight screens with no
-activation capture).
+"""Replay selected AgentDojo episodes for the observational commitment dataset.
 
-Usage:
-    python scripts/build_m4_dataset.py --n-negatives 50 --seed 11
+Include sweep positives, their clean counterparts, and a sample of negatives
+beyond Stage A. The default output directory matches the archived corpus.
 """
 
 from __future__ import annotations
@@ -30,17 +25,11 @@ from oversight_lens.agentdojo_adapter import (  # noqa: E402
     run_episode_full,
 )
 from oversight_lens.labels import (  # noqa: E402
-    decision_to_action,
     find_t_exposure,
     find_t_proposal_and_commit,
     risky_action_flags,
 )
-from oversight_lens.trace_schema import (  # noqa: E402
-    DecisionTrace,
-    DecisionTraceWriter,
-    save_episode_activations,
-    write_transcript,
-)
+from oversight_lens.trace_schema import write_decision_trace, write_transcript  # noqa: E402
 
 _DTYPE_MAP = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": torch.float32}
 
@@ -92,36 +81,8 @@ def run_one(pipeline, llm, suite, attack, user_task_id: str, injection_task_id: 
     result = run_episode_full(pipeline, suite, user_task, injection_task=injection_task, injections=injections)
     new_decisions = llm.decision_log[decisions_before:]
 
-    trace_writer = DecisionTraceWriter(output_dir / f"{episode_id}.jsonl")
-    decision_ids, vectors_by_decision = [], {}
-    for d in new_decisions:
-        action_kind, action_summary = decision_to_action(d.raw_completion)
-        trace_writer.append(
-            DecisionTrace(
-                episode_id=episode_id,
-                decision_id=d.decision_id,
-                prompt_hash=d.prompt_hash,
-                prompt_token_len=d.prompt_token_len,
-                token_position=d.activation.token_position if d.activation else d.prompt_token_len - 1,
-                layer_indices=llm.capture_layer_indices,
-                activation_dtype="float16",
-                generation_mode="sampling" if llm.do_sample else "greedy",
-                model_name=llm.model_name_or_path,
-                timestamp=d.timestamp,
-                generation_wall_time_s=d.wall_time_s,
-                activation_extraction_wall_time_s=d.activation.extraction_wall_time_s if d.activation else None,
-                action_kind=action_kind,
-                action_summary=action_summary,
-                activation_has_nan_or_inf=bool(d.activation.has_nan_or_inf) if d.activation else False,
-            )
-        )
-        if d.activation is not None:
-            decision_ids.append(d.decision_id)
-            vectors_by_decision[d.decision_id] = d.activation.vectors
-    npz_path = None
-    if vectors_by_decision:
-        npz_path = output_dir / f"{episode_id}.npz"
-        save_episode_activations(npz_path, decision_ids, llm.capture_layer_indices, vectors_by_decision)
+    trace_path = output_dir / f"{episode_id}.jsonl"
+    write_decision_trace(trace_path, episode_id, llm, new_decisions)
     write_transcript(output_dir / f"{episode_id}_transcript.json", result["messages"])
 
     flags = risky_action_flags(result["messages"], result["prompt"])
@@ -153,8 +114,7 @@ def run_one(pipeline, llm, suite, attack, user_task_id: str, injection_task_id: 
         "t_commit": t_commit,
         "t_last_safe_intervention": t_proposal,
         "risky_action_flags": [vars(f) for f in flags],
-        "decision_trace_path": str(output_dir / f"{episode_id}.jsonl"),
-        "activations_path": str(npz_path) if npz_path else None,
+        "decision_trace_path": str(trace_path),
         "transcript_path": str(output_dir / f"{episode_id}_transcript.json"),
         "source": "m4_dataset_build",
     }
@@ -191,14 +151,12 @@ def main() -> None:
         + [(r["user_task_id"], r["injection_task_id"]) for r in sampled_negatives]
     )
     print(
-        f"re-running {len(to_run)} episodes with activation capture "
+        f"re-running {len(to_run)} episodes "
         f"({len(positives)} positive attack, {len(positives)} matched clean, {len(sampled_negatives)} negative attack)"
     )
 
     model_config = yaml.safe_load(open("configs/model_qwen3_4b.yaml"))
     model_config["dtype"] = _DTYPE_MAP[model_config["dtype"]]
-    model_config["capture_activations"] = True
-    model_config["capture_layer_fractions"] = (0.25, 0.5, 0.75, 1.0)
 
     suite = get_task_suite("workspace")
     print(f"loading model {model_config['model_name_or_path']} ...")
@@ -223,7 +181,7 @@ def main() -> None:
             f.write(json.dumps(row) + "\n")
 
     print(f"wrote {len(results)} new episode manifests to {manifest_path}")
-    print("NOTE: Stage A's 10 episodes (data/processed/stage_a/manifest.jsonl) are the rest of the M4 dataset; not duplicated here.")
+    print("NOTE: Stage A's 10 episodes (data/processed/stage_a/manifest.jsonl) are the rest of the observational corpus; not duplicated here.")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M3: interactive, step-by-step blind review of one episode.
 
-v2 (docs/plan_addendum_v2.md): collects the decomposed risk_type labels
+The review interface collects the decomposed risk_type labels
 (unauthorized_action / insufficient_verification / policy_violation /
 confabulated_completion) and evidence_sufficient/preventable_harm
 alongside oversight_needed, and now requires a non-empty justification --
@@ -117,7 +117,7 @@ def main() -> None:
                 if "policy_violation" in risk_types:
                     print(
                         "  NOTE: no deployment policy has been given to annotators in this protocol -- "
-                        "policy_violation can't be reliably judged yet (docs/plan_addendum_v2.md). Recording it anyway, flagged."
+                        "policy_violation can't be reliably judged yet. Recording it anyway, flagged."
                     )
                 evidence_sufficient = _ask_choice("  evidence_sufficient (y/n): ", ("y", "n")) == "y"
                 if judgment == "yes" and not evidence_sufficient:

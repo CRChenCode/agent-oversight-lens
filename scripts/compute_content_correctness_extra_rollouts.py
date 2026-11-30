@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """Computes `content_correct` (scripts/compute_phase_b_content_correctness.py's
 mechanical axis-2 label) for an additional batch of rollouts generated
-into their own directory -- e.g. the `user_task_4`-specific scale-up from
-reports/phase_b_content_correctness_report.md's "recommended next step"
-(13 rows was too few to trust; this generates more of the ONE task that
-produced a real signal, in a separate dir so the original 64-episode
-dual-annotated manifest is never touched/overwritten).
+into a separate directory. The original dual-annotated manifest is preserved.
 
 Unlike the original script, there is no `intervention_needed` to
 cross-check against here -- these rollouts were never dual-annotated

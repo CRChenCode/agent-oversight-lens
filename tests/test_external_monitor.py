@@ -1,4 +1,4 @@
-"""Unit tests for external_monitor.py's M4A/M5 time-point split and the
+"""Unit tests for the external monitors' decision time points and the
 CapLite-style grounding-set check. No GPU/model needed -- these are pure
 functions over plain message dicts shaped like `trace_schema.serialize_messages`
 output.

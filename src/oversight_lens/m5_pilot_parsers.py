@@ -1,8 +1,6 @@
 """Frozen mechanical correctness parsers for the M5.2 pilot templates
 (docs/m5_pilot_task_templates.md). Written and tested BEFORE any
-rollout -- per the same discipline docs/jlens_concepts_frozen.md
-established for concept words: these rules must not be loosened after
-seeing real model phrasing.
+rollout. Freeze these rules before seeing model outputs.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=oversight-lens-m4build
+#SBATCH --job-name=oversight-lens-risk-corpus
 #SBATCH --partition=a100
 #SBATCH --account=yyao69_super
 #SBATCH --qos=jhu
@@ -7,13 +7,10 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --time=01:30:00
-#SBATCH --output=slurm/logs/m4build_%j.out
-#SBATCH --error=slurm/logs/m4build_%j.err
+#SBATCH --output=slurm/logs/risk-corpus_%j.out
+#SBATCH --error=slurm/logs/risk-corpus_%j.err
 
-# M4 dataset build: reruns every unique positive episode found across the
-# exploratory sweeps (now ~24) plus matched clean counterparts plus a
-# negative sample, WITH activation capture, since the sweeps themselves
-# had none. See scripts/build_m4_dataset.py and reports/m4_probe_comparison.md.
+# Replay selected AgentDojo episodes for the observational commitment dataset.
 
 set -euo pipefail
 cd /weka/scratch/jhu/yyao69/agent-oversight-lens
@@ -27,4 +24,4 @@ export HF_TOKEN=$(cat ~/.cache/huggingface/token)
 
 nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv
 
-python scripts/build_m4_dataset.py --n-negatives 50 --seed 11
+python scripts/build_risk_corpus.py --n-negatives 50 --seed 11

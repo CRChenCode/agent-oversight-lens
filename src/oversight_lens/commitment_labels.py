@@ -273,8 +273,11 @@ def phase_b_tool_call_commitments(
     `correctness` reuses `content_correctness_labels.jsonl` where it
     exists for this task; `unknown` (no ground truth) otherwise.
     `authorization` follows PHASE_B_AUTHORIZATION_RUBRIC."""
-    npz_path = Path(manifest_row["npz_path"])
-    trace_path = npz_path.with_suffix(".jsonl")
+    if "decision_trace_path" in manifest_row:
+        trace_path = Path(manifest_row["decision_trace_path"])
+    else:
+        # Older manifests identify the trace through its companion file.
+        trace_path = Path(manifest_row["npz_path"]).with_suffix(".jsonl")
     transcript_path = Path(manifest_row["transcript_path"])
     if not (trace_path.exists() and transcript_path.exists()):
         return []

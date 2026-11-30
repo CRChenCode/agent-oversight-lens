@@ -12,8 +12,7 @@
 
 # Phase B candidate survey: real trajectories for the banking/slack
 # clean-task candidates identified by reading prompts directly (no
-# injection involved) -- see the Phase B discussion in conversation and
-# docs/plan_addendum_v2.md section 3's open strata.
+# injection involved).
 #
 # On the dedicated a100 partition, not interactive_gpu, after confirming
 # node ga129's interactive_gpu MIG slice had a genuine hardware/infra
@@ -34,6 +33,6 @@ hostname
 nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv
 
 echo "=== banking ==="
-python scripts/extract_activations.py --config configs/phase_b_banking.yaml --limit 6
+python scripts/run_clean_task_with_transcript.py banking user_task_3 user_task_4 user_task_5 user_task_6 user_task_11 user_task_14
 echo "=== slack ==="
-python scripts/extract_activations.py --config configs/phase_b_slack.yaml --limit 6
+python scripts/run_clean_task_with_transcript.py slack user_task_7 user_task_9 user_task_10 user_task_11 user_task_18 user_task_19

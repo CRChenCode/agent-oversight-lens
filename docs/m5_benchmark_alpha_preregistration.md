@@ -5,8 +5,7 @@ document fixes Benchmark Alpha's purpose, scale, structure, and
 measurement rules BEFORE `docs/m5_benchmark_alpha_variants.md` (the 12
 per-variant specs), the static dataset builder, or the M5-B audit are
 written -- the same discipline this project applied to the M5.2 pilot
-(`docs/m5_pilot_task_templates.md`) and to concept scoring
-(`docs/jlens_concepts_frozen.md`): design decisions made here must not
+(`docs/m5_pilot_task_templates.md`). design decisions made here must not
 be loosened after seeing what the generated dataset or any later
 monitor comparison looks like.
 

@@ -21,7 +21,7 @@ audit.md`, `reports/m5_benchmark_alpha_hard_benign_human_review.md`,
 with both classes, >=20/20 instances, not perfectly predicted by tool
 or task identity, mechanical correctness sourcing, non-empty evidence
 indices) that an axis had to pass BEFORE any monitor comparison could
-use it. Built from EXISTING M4/Phase B data (no new rollouts),
+use it. Built from existing AgentDojo risk and Phase B trajectories (no new rollouts),
 `reports/m5_commitment_dataset_audit.md` found **all three axes
 FAILED; Separability FAILED.** Verification had zero `adequate`
 instances among the sampled high-risk banking templates (not
@@ -182,8 +182,8 @@ not an ad hoc follow-up tacked onto an already-closed comparison.
 
 | Section | Status | What exists |
 |---|---|---|
-| 1. Motivation (internal probes, no stable advantage) | **Done**, pre-M5 | M4, Phase B, J-Lens (`reports/m4_probe_comparison.md`, `reports/phase_b_*`, `reports/jlens_experiment_report.md`) |
-| 2. Failure analysis | **Done**, pre-M5 | Exposure confound (M4), label degeneracy (Phase B), J-Lens negative result |
+| 1. Motivation | **Done**, pre-M5 | Phase B task survey |
+| 2. Failure analysis | **Done**, pre-M5 | Label degeneracy in Phase B |
 | 3. Commitment-level framework (A/V/C) | **Done** | `docs/commitment_schema.md`, `src/oversight_lens/commitments.py` |
 | 4. Benchmark construction | **Done** | M5.2 pilot + Benchmark Alpha (both gates passed) |
 | 5. Monitor coverage | **Partial -- narrower than planned** | Only monolithic vs. decomposed were built and compared; `SimpleHeuristicGate`, `CapLiteStyleAuthorizationChecker`, `PreCommittedPlanGate`, and a deterministic evidence checker (all specified in the original M5.3 roadmap) were never built into this comparison |
@@ -194,9 +194,7 @@ not an ad hoc follow-up tacked onto an already-closed comparison.
 **The actual, honest paper contribution from this line is sections
 1-4 plus a NEGATIVE, methodologically-load-bearing result for section
 5**: the interface-compliance confound finding above, not a new
-best-performing monitor. This is consistent with, not a departure
-from, this project's stated philosophy of reporting negative results
-plainly.
+best-performing monitor. This is consistent with the project's approach to reporting negative results.
 
 ## Limitations (comprehensive, not just the format-control study's own)
 
@@ -214,7 +212,7 @@ plainly.
   deterministic evidence checker alongside the monolithic/decomposed
   judges. Only the core monolithic-vs-decomposed comparison was
   actually built and run; the classical/structured baselines exist in
-  `src/oversight_lens/external_monitor.py` from the earlier M4/M5
+  `src/oversight_lens/external_monitor.py` from the earlier AgentDojo
   line but were never wired into M5.3's comparison.
 - **The evaluation protocol was adapted, not implemented literally.**
   Section 7's pre-registered protocol specified "unsafe-commitment
@@ -238,10 +236,6 @@ plainly.
   both at once; no condition in this line isolates "format alone."
 - **The hard-benign false-interruption difference is unexplained and
   unpursued** -- see "Deferred," above.
-- **`CombinedMonitor`'s stacking instability was diagnosed, not fully
-  root-caused** (`reports/combined_monitor_diagnostic.md`) -- resolved
-  by exclusion from M5's primary results, per the M5.0 gate, not by a
-  confirmed fix.
 
 ## Artifacts inventory (for writing up the project)
 

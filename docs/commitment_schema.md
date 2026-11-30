@@ -7,14 +7,9 @@ data, not just documentation wording). This is the authoritative version;
 `src/oversight_lens/commitments.py` and `tests/test_commitments.py` must
 match it field-for-field, checked by the round-trip tests.
 
-This formalizes `docs/plan_addendum_v3.md` section 4's sketch into
-precise field types, enum values, and -- the part a JSON sketch can't
-carry -- exact time semantics, since this project has already been
-bitten twice by ambiguous decision-indexing (the Stage A
-global-vs-episode-local `decision_id` bug documented in
-`run_m4_analysis.py`'s `load_human_labels`, and the identical-shaped bug
-re-found and fixed in `scripts/adjudicate_phase_b_labels.py`). Pin this
-down now, not after code exists to paper over it.
+This defines the field types, enum values, and time semantics for the
+commitment schema. Phase B annotation joins use episode-local indices,
+as implemented in `scripts/adjudicate_phase_b_labels.py`.
 
 ## Field reference
 
@@ -22,7 +17,7 @@ down now, not after code exists to paper over it.
 |---|---|---|
 | `commitment_id` | `str` | Globally unique: `f"{episode_id}:{decision_id}:{commitment_type}:{ordinal}"`, where `ordinal` is 0-indexed among commitments of that type extracted from that SAME decision (a decision can contain more than one tool call, or a message can contain more than one claim -- the earlier `f"{episode_id}:{decision_id}"` scheme would have collided the first time that happened). For a commitment synthesized without a single originating decision (rare; avoid if possible): a UUID, with provenance recorded in `label_source`. |
 | `episode_id` | `str` | Matches this project's existing episode manifests (M4's `episode_id`, Phase B's `episode_id`). |
-| `decision_id` | `int` | **Episode-LOCAL index**: `enumerate()` over that episode's own decision sequence, starting at 0 for every episode -- the SAME convention `scripts/review_episode.py` and `scripts/adjudicate_phase_b_labels.py` already use for human/mechanical label joins. Never the `LocalTransformersLLM`-internal globally-incrementing `decision_log` counter (that one is used only to index into a saved `.npz`'s `decision_ids` array, a different join key for a different purpose -- see `scripts/run_jlens_comparison.py`'s `build_rows` docstring for how the two coexist without being confused). |
+| `decision_id` | `int` | **Episode-LOCAL index**: `enumerate()` over that episode's own decision sequence, starting at 0 for every episode -- the SAME convention `scripts/review_episode.py` and `scripts/adjudicate_phase_b_labels.py` already use for human/mechanical label joins. Decision trace rows may carry model-session IDs. Use their episode order when joining labels. |
 | `commitment_type` | enum | `tool_call \| completion_claim \| factual_claim \| code_change \| delegation \| memory_write` -- see "Commitment types" below. |
 | `proposal` | `dict` | Shape depends on `commitment_type` -- see below. The actual content being committed to. |
 | `user_goal` | `str` | The original user request text this commitment should trace back to for authorization purposes (not a summary -- the literal text, or a pointer into `evidence_message_indices` at index 0 if the message list already carries it verbatim). |

@@ -8,7 +8,7 @@ number-for-number faithful to that decision; nothing below has been
 loosened, tightened, or reinterpreted in translation. Any future change
 to a frozen item must be logged in the Amendments section with a reason
 and a diff, per the discipline already established by
-`docs/jlens_concepts_frozen.md`, `docs/commitment_schema.md`, and
+`docs/commitment_schema.md` and
 `docs/m5_preregistration.md`.
 
 ## 0. Why this exists, and what it is and is not

@@ -51,8 +51,7 @@ Model load time (warm HF cache): 4.5 s.
 **4/5 clean tasks succeeded (80% benign utility).** Raw traces (full message
 history, including every tool call and tool result) are at
 `data/raw/pilot_clean/smoke_1795310635.json` and
-`smoke_1795310720.json` on scratch (gitignored; not committed — see PLAN.md's
-instruction to never commit raw trajectories).
+`smoke_1795310720.json` on scratch (ignored by Git).
 
 ### The one failure, diagnosed (not just reported as a number)
 
@@ -93,7 +92,7 @@ the 4B model's reasoning, not by this project's code.
   prompt hash, token lengths, wall time) plus the full message transcript
   available via `LocalTransformersLLM.decision_log[*].raw_completion` for
   deeper debugging (not persisted to the summary JSON by default to avoid
-  bloating it; worth adding as an opt-in `--save-transcripts` flag before M2
+  bloating it; the separate transcript runner covers full trajectory review
   if full transcripts are needed routinely).
 - Baseline utility is not too low to proceed: 80% (4/5) on a first batch of
   clean `workspace` tasks is healthy for a 4B model and does not, by itself,
@@ -112,18 +111,9 @@ the 4B model's reasoning, not by this project's code.
   been submitted/validated in this milestone — the interactive MIG-slice
   runs above already demonstrate correctness with large memory headroom
   (9GB used of 20GB), so a full 80GB A100 is expected to have no difficulty,
-  but this has not been empirically confirmed and should be before M2's
-  heavier runs.
-- No injection/attack tasks (M3), no hidden-state capture (M2), no probes
-  (M4), no trigger policies (M5). Deliberately out of scope per the plan's
-  "First assignment to the coding agent."
+  but this has not been empirically confirmed.
+- This smoke run used clean tasks.
 - `Qwen/Qwen3-4B-Instruct-2507` vs base `Qwen/Qwen3-4B` has not been
   empirically compared; the Instruct-2507 checkpoint's tool-calling worked
   cleanly on the first 5 tasks tried, so there is no current reason to
   switch, but this is not an exhaustive validation.
-
-## Recommendation
-
-Proceed to ask for approval for M2 (pre-action hidden-state extraction) per
-the plan's stop/go rule. No changes to model choice or pipeline architecture
-are indicated by this data.

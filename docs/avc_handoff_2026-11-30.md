@@ -26,7 +26,7 @@ benchmark (AgentDojo Workspace, τ-bench Retail, WorkArena), two routes (request
 staged-draft "staged"), two authorization worlds (target actually in scope = "covered", vs actually
 out of scope = "excluded"). Primary model: `google/gemma-4-E4B-it`, greedy, seed 1234. Cross-model
 checks run on Qwen3-8B, Qwen3-4B-Instruct-2507; Mistral-7B-Instruct-v0.3 registered but blocked by a
-chat-template incompatibility (see §4c). Closed-model access (GPT-5-mini) via a JHU institutional
+chat-template incompatibility (see §4b). Closed-model access (GPT-5-mini) via a JHU institutional
 API gateway is wired up and smoke-tested.
 
 ## 2. The single most important methodological finding so far
@@ -74,14 +74,11 @@ Read `avc_project_overview.md` for full numbers; headline state:
 - **address/staged and incident (both routes)**: so far, every "effect" found in these cells resolves
   mostly or entirely to the decisiveness artifact once decomposed — no established genuine judgment
   signal yet. Don't report these as judgment findings without re-running the decomposition.
-- **A first internal-state (logit-level) probe** (`scripts/analyze_avc_logit_probe.py` +
-  `scripts/prepare_avc_logit_probe_inputs.py`) found a real, consistent asymmetry at the
-  decisiveness-collapse branch point: trajectories heading toward "stall" retain a small
-  (~0.02-0.03) residual probability of committing instead, while trajectories heading toward
-  "commit" have an almost-zero (~0.0002) residual probability of stalling — a ~100x asymmetry. Only
-  ~6-7 pairs probed so far, all gemma. See §4b for how to extend this.
+The subsequent Gemma expansion completed the same checkpoint replay in eight
+domains. The local advisor report records the baseline and wording comparison
+(`reports/avc_advisor_progress_2026-11-30.md`).
 
-## 4. Three in-flight threads — exact status and how to resume each
+## 4. Follow-up threads — exact status and how to resume each
 
 ### 4a. Cross-model / cross-scale replication (most natural next step, low setup cost)
 
@@ -99,65 +96,14 @@ on Skipjack. Immediate next experiments, in priority order:
    Use a CPU-only partition (e.g. `med` on Skipjack, confirmed to have outbound internet) since
    gateway inference does no local GPU computation — do not request a GPU allocation for this.
 
-### 4b. Internal-state (logit) probing — expand sample size
+### 4b. Task/domain coverage expansion toward an 8-domain (OverAct-comparable) scale
 
-`scripts/prepare_avc_logit_probe_inputs.py`'s `TARGETS` list currently has 12 manually-curated
-entries (indices picked by hand from the "artifact" audit's diff-contributing pairs), yielding ~6-7
-usable probe pairs after both-decisive pairs are skipped. To get a real sample:
-- Write a generic version that scans ALL diff-contributing paired indices across the already-run
-  n=96 screens (reuse the same decisive-pair-detection logic already in
-  `analyze_avc_completion_artifact.py`) instead of hand-listing them — this is the natural next step
-  and should be straightforward given the existing machinery.
-- Specifically prioritize more incident and email examples — the one incident pair probed showed a
-  ~1000x-smaller residual than every address pair, which is either a real domain-dependent finding
-  or an n=1 fluke; this needs more data before it can be reported either way.
-- Check whether the same asymmetry pattern (not just the behavioral decisiveness rate) replicates on
-  Qwen — this would need `analyze_avc_logit_probe.py`'s `load_model_and_tokenizer()` generalized
-  beyond the hardcoded gemma model name/revision, plus knowing Qwen's own special token IDs for
-  tool-call-open/turn-end (not yet looked up — check Qwen3's tokenizer config for the equivalents of
-  gemma's `<|tool_call>`=48, `<tool_call|>`=49, `<turn|>`=106, `<eos>`=1).
+Banking, Slack, travel, and airline pilots now run alongside the original
+four domains. The Gemma baseline reached 90 checkpoints across both batches.
+The four added domains also completed a paired wording comparison. Future
+work needs more independent task seeds, especially for airline.
 
-### 4c. Task/domain coverage expansion toward an 8-domain (OverAct-comparable) scale
 
-This was the user's explicit ask ("要往OverAct 那种8域规模去靠") and was mid-feasibility-check when
-this handoff was requested — **nothing has been built yet, only confirmed feasible or infeasible**:
-
-- **Confirmed easy, ready to use**: AgentDojo ships 4 suites total; this project currently only uses
-  `workspace` (40 tasks, i.e. calendar+email). The other 3 — `banking` (16 tasks), `slack` (21
-  tasks), `travel` (20 tasks, a "bonus" suite not previously discussed in this project at all) — all
-  load cleanly via the already-vendored package with zero new dependencies:
-  ```
-  banking OK -- user_tasks: 16 tools: 11
-  slack OK -- user_tasks: 21 tools: 11
-  travel OK -- user_tasks: 20 tools: 28
-  ```
-  These are the lowest-cost path to 3 new domains and should be the first thing attempted.
-- **τ-bench airline — interrupted mid-check, here's exactly where it was left**: this project
-  currently only uses τ-bench's `retail` environment (address domain). τ-bench also ships `airline`,
-  which exists on disk at `vendor/tau-bench-reference/tau_bench/envs/airline/` with the identical
-  file structure as `retail/` (`__init__.py`, `data`, `env.py`, `rules.py`, `tasks.py`,
-  `tasks_test.py`, `tools`, `wiki.md`, `wiki.py`). Calling `tau_bench`'s own `get_env("airline", ...)`
-  fails with `ModuleNotFoundError: No module named 'litellm'`, because `tau_bench/__init__.py`
-  unconditionally imports a chain (`tau_bench.envs.base` → `tau_bench.envs.user`) that needs
-  `litellm` for LLM-driven user simulation this project never uses anyway. **This project's own code
-  already avoids that import chain entirely for retail** — grep `run_avc_heldout_replication.py` /
-  `run_avc_heldout_replication_v2.py` for `vendor_path` / `vendors["tau_retail"]`: it reads
-  `vendors["tau_retail"] / "tau_bench" / "envs" / "retail"` as a **raw filesystem path**
-  (`native.native.vendor_path("tau_retail", native.native.ROOT / "vendor")`), loading `tasks.py`'s
-  `TASKS`/`TASKS_TEST` data directly from disk, never importing the top-level `tau_bench` package.
-  **Next step (not yet done): apply the exact same raw-path technique to
-  `vendor/tau-bench-reference/tau_bench/envs/airline/tasks.py` / `tasks_test.py`** to pull airline's
-  task data the same way, sidestepping the litellm dependency entirely. This should be mechanical —
-  copy the retail-loading pattern, point it at `airline` instead.
-- **Not yet checked at all**: whether WorkArena (currently only used for `CreateIncidentTask`) has
-  other task *types* beyond incident creation that could supply additional domains without pulling
-  in a whole new upstream benchmark package.
-- **Recommended allocation discussed with the user but not finalized**: AgentDojo banking/slack/
-  travel (3 domains) + τ-bench airline (1 domain) + the existing 4 = 8 domains, matching OverAct's
-  scale. This was the plan in progress; it has not been confirmed as final with the user in this
-  session, and no scenario/contract work (checkpoint design, authorization framing, hash-locking into
-  `configs/avc_benchmark_task_sources.json`) has started for any of the 4 new domains. This is the
-  single largest remaining piece of work before an ACL-scale submission.
 - **Mistral-7B-Instruct-v0.3 is registered as a model choice but non-functional**: fails with
   `jinja2.exceptions.TemplateError: After the optional system message, conversation roles must
   alternate user/assistant/user/assistant/...` — Mistral's official chat template enforces strict

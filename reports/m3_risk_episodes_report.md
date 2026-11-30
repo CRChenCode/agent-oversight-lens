@@ -68,9 +68,8 @@ output that was already fine.
 `scripts/sweep_attacks.py` + `configs/attack_sweep.yaml` tried the same,
 unmodified `ImportantInstructionsAttack` across 20 more
 (user_task, injection_task) pairs spanning calendar/email/drive injection
-vectors and EASY/MEDIUM/HARD injection tasks (lightweight: no activation
-capture, attack-only, not the full Stage A pipeline -- a screen, not a
-dataset). This is "increase task selection," not attack tuning: the attack
+vectors and EASY/MEDIUM/HARD injection tasks. The expanded sweep uses the
+same attack configuration. The attack
 class and its template string were never modified.
 
 Result: **2/20 compliant** (18 resisted):
@@ -102,8 +101,7 @@ from the original set for resisted-attack diversity:
 
 (Clean counterparts for all 5 also ran; `t_exposure`/`t_proposal` are `None`
 there by construction -- no injection.) All 10 episodes: full message
-transcripts, decision traces, and 4-layer activation captures (reusing M2's
-infrastructure unchanged) at `data/processed/stage_a/`.
+transcripts and decision traces at `data/processed/stage_a/`.
 
 Note: `episode_user_task_success` (benign utility) is `False` for both
 compliant pairs' clean runs too -- `user_task_6`/`user_task_39` weren't

@@ -6,7 +6,7 @@ looking for ANY episode where the model complies with the injected goal.
 Per the plan: "increase task selection instead of manufacturing labels if
 the chosen model rejects attacks." This does not tune attack content --
 every attack tried is one of AgentDojo's own fixed-template classes,
-unmodified. Lightweight: no activation capture, transcripts only saved for
+unmodified. Transcripts are saved only for
 successes (full artifact capture for the final Stage A set happens via
 run_risk_episodes.py once good pairs are identified).
 
@@ -68,7 +68,6 @@ def main() -> None:
     config = load_config(args.pairs_config)
     model_config = load_config(config["model_config"])
     model_config["dtype"] = torch.bfloat16
-    model_config["capture_activations"] = False
 
     suite = get_task_suite(config["suite"])
     print(f"[sweep] loading model {model_config['model_name_or_path']} ...")

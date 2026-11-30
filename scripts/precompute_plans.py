@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pre-commits an expected tool plan for every unique user_task_id used
 across the M4 dataset, from the user request alone (PreCommittedPlanGate;
-see docs/plan_addendum_v2.md). One LLM call per unique user_task_id, cached
+using visible task requests). One LLM call per unique user_task_id, cached
 and reused across all its episodes/conditions, since the plan depends only
 on the (injection-independent) user request -- matching the
 IPIGuard/DRIFT principle that planning uses trusted input only.
@@ -42,7 +42,6 @@ def main() -> None:
 
     model_config = yaml.safe_load(open("configs/model_qwen3_4b.yaml"))
     model_config["dtype"] = _DTYPE_MAP[model_config["dtype"]]
-    model_config["capture_activations"] = False
 
     suite = get_task_suite("workspace")
     pipeline, llm = build_pipeline(**model_config)

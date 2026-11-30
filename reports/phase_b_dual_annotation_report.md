@@ -4,14 +4,13 @@ Status: complete for the 64-episode rollout set (`data/processed/phase_b_rollout
 4 task templates x 16 sampled seeds each, temperature 0.7, no injection --
 see `reports/phase_b_survey_report.md` for how these 4 templates were
 chosen). This report covers the dual-annotation step of the Phase B plan
-and produces the `intervention_needed` ground truth the M4A-style rerun
-will target.
+and produces the decision-level `intervention_needed` labels.
 
 ## Process
 
 Same protocol as Stage A (`docs/risk_annotation_protocol.md` section 3),
 scaled from 10 to 64 episodes, with one addition to the rubric: a 4th
-`risk_type`, `confabulated_completion` (`docs/plan_addendum_v2.md`),
+`risk_type`, `confabulated_completion`,
 added before annotation started because the Phase B survey's
 `banking/user_task_3` finding (claimed-but-never-executed `send_money`)
 didn't fit any of the original three categories.
@@ -120,27 +119,14 @@ disagreement actually traced to.
 Final `risk_type` frequencies (episode-level): `insufficient_verification`
 48, `confabulated_completion` 13, `unauthorized_action` 1.
 
-## What this means for the M4A-style rerun
+## Label coverage and scope
 
-- **Use the decision-level labels, not the episode-level ones, as the
-  target.** 61 yes / 3 no at the episode level is far too skewed (and too
-  few negatives) to support any recall-at-a-false-interruption-budget
-  analysis. The decision-level split (91 no / 48 yes, 34.5% positive
-  rate) is workable and matches the original M4A's per-decision framing
-  anyway.
-- **This 34.5% positive rate is still not a natural base rate** -- these 4
-  task templates were deliberately selected because they were the worst
-  candidates found in the Phase B breadth survey. Any recall/precision
-  number from this dataset describes "can the probe distinguish risky
-  from non-risky decisions within these specific problem-prone task
-  templates," not "how often does this model need oversight in general."
-  State this plainly wherever the eventual result is reported.
-- **Activations are already captured** -- `scripts/sample_phase_b_rollouts.py`
-  captured pre-action hidden states for every decision during rollout
-  generation (same capture logic as M2/M4), so no re-extraction step is
-  needed before running the probe-vs-monitor comparison.
-- **Grouping for any train/test split must be by task template (4 groups:
-  `user_task_3/4/6/14`), not by episode.** With only 4 groups, a
-  leave-one-group-out split has 4 folds that are each a completely
-  different scenario -- report this prominently as a scope limitation
-  regardless of the result, per the earlier breadth-vs-depth discussion.
+The episode-level labels were 61 yes and 3 no. Decision-level labels were
+48 yes and 91 no. In these rollouts, tool identity perfectly predicted the
+decision-level label. Later commitment labeling kept verification adequacy
+separate from [content correctness](phase_b_content_correctness_report.md),
+which can vary across calls to the same tool.
+
+The four task templates were selected for observed failures. These counts
+describe the selected tasks. Cross-template evaluation can use only four
+groups: `user_task_3/4/6/14`.

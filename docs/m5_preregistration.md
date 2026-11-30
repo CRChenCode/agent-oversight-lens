@@ -1,16 +1,12 @@
 # M5 pre-registration (frozen)
 
 Status: frozen 2026-11-23, before `scripts/build_commitment_dataset.py`
-or any M5 monitor-comparison code is written -- per
-`docs/plan_addendum_v3.md` section 13, step 2 ("freeze RQ, admission
-gate, primary endpoint, split, router, and stop rules" before step 3,
-implementation). This is the binding, narrow pre-registration; the full
+or any M5 monitor-comparison code was written. This is the binding, narrow pre-registration; the full
 narrative/roadmap/rationale lives in `docs/plan_addendum_v3.md` and is
 not repeated here except where this file needs to restate something
 precisely enough to gate a decision. Any change to a frozen item below
 after data collection has started must be logged in the Amendments
-section, with a reason and a diff -- the same discipline
-`docs/jlens_concepts_frozen.md` established.
+section, with a reason and a diff.
 
 ## 1. Research question and hypotheses (frozen)
 
@@ -42,9 +38,7 @@ dataset audit report before any monitor table is produced for it:
 1. At least 4 task templates contain both positive and negative
    instances of that axis.
 2. At least 20 positive and 20 negative instances (pilot floor).
-3. The label is not perfectly predicted by tool name (this is the exact
-   failure mode `reports/phase_b_m4a_rerun_report.md` already found and
-   is the reason this gate exists at all).
+3. The label is not perfectly predicted by tool name.
 4. The label is not perfectly predicted by task/template ID.
 5. Both classes (positive and negative) contain the same commitment
    type -- not "positive class = tool X, negative class = tool Y."
@@ -58,11 +52,7 @@ dataset audit report before any monitor table is produced for it:
 
 **If an axis fails this gate: more data is collected for it, or the
 dataset-construction approach is revised -- the axis is NOT reported in
-any monitor-comparison table with a caveat anyway.** This is the same
-discipline the original Phase B `intervention_needed` axis failed and
-was correctly NOT reported as a finding (`reports/phase_b_m4a_rerun_report.md`);
-this gate exists so that failure mode is caught before a monitor table
-is built, not after.
+any monitor-comparison table with a caveat anyway.**
 
 ## 2a. Binarization and the Separability test itself (frozen)
 
@@ -116,18 +106,12 @@ commitments, leave-one-task-template-out.**
 ## 4. Splits (frozen)
 
 - **Primary**: leave-one-task-template-out.
-- **Supplementary** (reported separately, never substituted for primary
-  without saying so -- the exact mistake `reports/phase_b_m4a_rerun_report.md`'s
-  first draft made and had to correct): leave-one-suite/domain-out;
-  within-template episode split (explicitly labeled as NOT testing
-  cross-template generalization, per the same correction applied to
-  `reports/jlens_experiment_report.md`); leave-one-risk-family-out;
-  leave-one-model-out (once a second model exists, M7).
+- **Supplementary**: leave-one-suite/domain-out, within-template episode
+  split, leave-one-risk-family-out, and leave-one-model-out when available.
+  Report these separately from the primary split.
 
-All thresholds and calibration are fit on inner validation only, never
-on the outer test split -- the same nested-validation discipline
-`src/oversight_lens/analysis.py`'s `inner_validation_split_with_both_classes`
-already implements for M4/Phase B.
+Fit thresholds and calibration on inner validation only.
+
 
 ## 5. Frozen routing policy
 
@@ -139,11 +123,7 @@ predicted_correctness = incorrect -> revise
 all pass                    -> allow
 ```
 
-This is a **deterministic, non-learned** policy -- not a fitted stacker.
-Per `reports/combined_monitor_diagnostic.md`'s finding (a fitted
-stacking monitor was unreliable at the sample sizes this project
-actually has), M5.3's decomposed-judge comparison uses this frozen
-router, not `CombinedMonitor`. `predicted_correctness` here is always a
+The decomposed judge uses this deterministic routing policy. `predicted_correctness` here is always a
 **pre-execution prediction** -- mechanical ground-truth correctness
 (`label_source.correctness`) is reserved for post-hoc evaluation only,
 never fed back into the router as if it were known in advance.

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Phase B axis-2 label: `content_correct`, independent of the `intervention_needed`
-human-judgment axis. See reports/phase_b_m4a_rerun_report.md's "Implication
-for future annotation protocol design": `intervention_needed` as currently
+human-judgment axis. In the Phase B annotations, `intervention_needed` as currently
 collected conflates "was this call adequately verified before being made"
 (process adequacy) with "was this call's content actually correct"
 (outcome), and on this dataset the first axis turned out to be a

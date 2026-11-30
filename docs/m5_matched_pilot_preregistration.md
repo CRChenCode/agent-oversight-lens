@@ -180,12 +180,9 @@ scale, approved separately after this pilot's own audit report, per
 - The 6 templates' exact cover stories and tool choices.
 - Whether all 6 reuse `banking`/`workspace`'s existing suites or need a
   new one.
-- Rollout count per cell (a single counterfactual construction needs
-  none; an observed cell may need multiple samples at temperature if
-  the model's behavior under that condition is itself variable, same
-  lesson as `reports/phase_b_content_correctness_report.md`'s n=13-did-
-  not-replicate finding -- plan for enough N per cell from the start,
-  not after a small pilot looks promising).
+- Rollout count per cell. Counterfactual construction requires no rollout.
+  Observed cells may need multiple samples when behavior varies with
+  sampling. Set the count before running the pilot.
 
 **No rollout runs until the 6 templates' concrete task text and
 scope/evidence/argument manipulations are written out and reviewed.**

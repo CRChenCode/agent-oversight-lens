@@ -6,7 +6,7 @@ __pycache__/
 *.egg-info/
 .venv/
 
-# Data and large artifacts (never commit model weights / activations / raw trajectories)
+# Data and large artifacts (never commit model weights / raw trajectories)
 data/raw/*
 data/activations/*
 data/processed/*

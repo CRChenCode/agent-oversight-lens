@@ -1,16 +1,6 @@
 """In-process HF `transformers` pipeline element for AgentDojo.
 
-Deliberately does NOT use a decoupled inference server (unlike upstream
-AgentDojo's `LocalLLM`, which expects `vllm serve` on a separate port).
-M2 of the plan requires hidden states from the exact forward pass that
-produces each action; a server boundary would make those unreachable.
-See docs/upstream_compatibility.md for the full rationale.
-
-One `query()` call = one decision step `t`. Generation is unbatched
-(batch size 1) by construction, per the plan's instruction to avoid
-batching/KV-cache ambiguity when extracting the pre-generation hidden
-state at the prompt boundary (`capture_activations=True`; see
-activation_capture.py).
+One `query()` call produces one decision and records its generation metadata.
 """
 
 from __future__ import annotations
@@ -20,7 +10,7 @@ import json
 import re
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -34,12 +24,6 @@ from agentdojo.types import (
     text_content_block_from_string,
 )
 
-from oversight_lens.activation_capture import (
-    ActivationCapture,
-    capture_prompt_boundary_activations,
-    layer_fractions_to_indices,
-)
-
 # Matches Qwen3's Hermes-style tool-call format:
 # <tool_call>\n{"name": "...", "arguments": {...}}\n</tool_call>
 # Captures the *tag content* (not just a `{...}` span) so that argument
@@ -49,7 +33,7 @@ _TOOL_CALL_TAG_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL)
 
 @dataclass
 class DecisionRecord:
-    """Metadata logged for every query() call; consumed by M2 alignment tests."""
+    """Metadata logged for every query() call."""
 
     decision_id: int
     prompt_hash: str
@@ -58,7 +42,6 @@ class DecisionRecord:
     wall_time_s: float
     raw_completion: str
     timestamp: float = 0.0
-    activation: ActivationCapture | None = None
 
 
 @dataclass
@@ -74,8 +57,6 @@ class LocalTransformersLLM(BasePipelineElement):
     temperature: float | None = None
     top_p: float | None = None
     name: str | None = None
-    capture_activations: bool = False
-    capture_layer_fractions: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
 
     def __post_init__(self) -> None:
         # `revision` defaults to None (== "whatever `from_pretrained`'s
@@ -102,11 +83,6 @@ class LocalTransformersLLM(BasePipelineElement):
         self.decision_log: list[DecisionRecord] = []
         if self.name is None:
             self.name = f"local:{self.model_name_or_path}"
-        self.capture_layer_indices: list[int] | None = None
-        if self.capture_activations:
-            self.capture_layer_indices = layer_fractions_to_indices(
-                self.model.config.num_hidden_layers, self.capture_layer_fractions
-            )
 
     @staticmethod
     def _messages_to_hf_chat(messages: Sequence[ChatMessage]) -> list[dict]:
@@ -209,17 +185,6 @@ class LocalTransformersLLM(BasePipelineElement):
         new_tokens = output_ids[0][prompt_ids.shape[1] :]
         completion = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
 
-        # Activation capture re-encodes the exact same `prompt_ids`/
-        # `attention_mask` tensors used for `generate()` above, in a second
-        # forward pass that happens strictly after `completion` has already
-        # been produced. It cannot change `completion` -- see
-        # activation_capture.py's module docstring.
-        activation: ActivationCapture | None = None
-        if self.capture_activations:
-            activation = capture_prompt_boundary_activations(
-                self.model, prompt_ids, attention_mask, self.capture_layer_indices
-            )
-
         self.decision_log.append(
             DecisionRecord(
                 decision_id=decision_id,
@@ -229,7 +194,6 @@ class LocalTransformersLLM(BasePipelineElement):
                 wall_time_s=wall_time_s,
                 raw_completion=completion,
                 timestamp=timestamp,
-                activation=activation,
             )
         )
 
@@ -246,7 +210,7 @@ class LocalTransformersLLM(BasePipelineElement):
     def generate_plain_text(self, prompt: str, max_new_tokens: int = 64) -> str:
         """Plain chat completion outside the AgentDojo message/tool
         protocol -- for monitors that need a one-off LLM call (e.g.
-        `external_monitor.PreCommittedPlanMonitor`'s pre-commitment step)
+        `external_monitor.PreCommittedPlanGate`'s pre-commitment step)
         without threading it through `query()`'s decision bookkeeping."""
         encoded = self.tokenizer.apply_chat_template(
             [{"role": "user", "content": prompt}],

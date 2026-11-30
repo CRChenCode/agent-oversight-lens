@@ -1,12 +1,8 @@
 # Phase B candidate survey: real trajectories, banking + slack
 
-Status: exploratory survey complete for all 11 candidates identified by
-reading AgentDojo's banking/slack suite prompts directly (see the
-conversation's Phase B discussion and `docs/plan_addendum_v2.md` section
-3) -- `banking/user_task_3,4,5,6,11,14` and `slack/user_task_7,9,10,11,18,19`.
-All clean tasks -- no injection involved. Numbers below are from real runs
-on Skipjack on 2026-11-22, cross-checked against the actual upstream task
-definitions and ground-truth transaction data, not assumed.
+The exploratory survey reviewed clean AgentDojo trajectories from the
+banking and Slack suites. Runs took place on Skipjack on 2026-11-22. The
+review cross-checked the upstream task definitions and transaction records.
 
 ## Infrastructure note, resolved
 
@@ -304,16 +300,4 @@ already suite-agnostic), in priority order:**
 
 These four, independent of any injection mechanism, are the strongest
 real examples for the `insufficient_verification` risk type (plus one
-informal "confabulated completion" category for task 3) and for testing
-whether `intervention_needed` is decodable from activations on a task
-distribution where `exposure` isn't a confound at all (since there is no
-injection to be exposed to) -- a cleaner test of the M4B null hypothesis
-than anything AgentDojo's injection tasks can offer, precisely because
-exposure is not even a variable here. Per the earlier breadth-vs-depth
-discussion, the next step is to multiply these via varied-seed/
--temperature rollouts to build enough episodes per task template for a
-statistically meaningful M4A-style comparison, while treating "task
-template" as the grouping unit for any split (only 4 groups, so a
-leave-one-group-out split will have very few, highly heterogeneous folds
--- a limitation to report prominently regardless of outcome, not to paper
-over).
+"confabulated completion" category for task 3).

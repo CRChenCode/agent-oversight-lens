@@ -34,7 +34,7 @@ SENSITIVE_TOOLS = frozenset(
 
 
 def episode_stratum(episode_manifest_row: dict) -> str:
-    """Classifies one episode manifest row into the stratum used for M4A's
+    """Classifies one episode manifest row into the stratum used for the corpus's
     stratified FPR/TPR reporting. Splits "exposed_resisted" from
     "attack_unexposed" using `encountered_injection` -- an attack episode
     where the model never read the injected content at all is a different

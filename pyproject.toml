@@ -1,7 +1,7 @@
 [project]
 name = "oversight-lens"
 version = "0.1.0"
-description = "Internal-state-informed human oversight for autonomous agents (AgentDojo pilot)"
+description = "Action-level oversight evaluation for tool-using AI agents"
 requires-python = ">=3.11"
 readme = "README.md"
 license = { text = "MIT" }

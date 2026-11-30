@@ -66,11 +66,8 @@ the retrospective bound covers the observed action set and stream
 only. The experiment does not resolve whether online learning helps
 after a shift in which interventions work or whether richer
 interventions are needed. Nor does it test whether the agent itself
-learns or whether activations predict any individual response.
+learns.
 
-For an internal-state intervention selector, the missing prerequisite
-is a held-out set with genuinely different optimal repairs within the
-same error type after a strong text/history baseline. Alternatively,
-the visible format effect motivates a separate question about when to
+The visible format effect motivates a separate question about when to
 stop an ineffective repair attempt. That question requires a viable
 fallback and its cost in the tested action set.

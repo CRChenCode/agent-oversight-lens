@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Runs a clean (no injection) task on any suite and writes the FULL
-message transcript, not just the truncated action summary
-`extract_activations.py` saves. For inspecting real trajectories on
-Phase B candidate tasks (docs/plan_addendum_v2.md section 3) -- those
-were first surveyed via extract_activations.py, which doesn't write
-transcripts, so this fills that gap for the specific tasks worth reading
-in full rather than re-running everything.
-
-Usage:
-    python scripts/run_clean_task_with_transcript.py banking user_task_3 user_task_14 --output-dir data/processed/phase_b_survey
-"""
+"""Run clean AgentDojo tasks and save full transcripts for trajectory review."""
 
 from __future__ import annotations
 
@@ -37,7 +27,6 @@ def main() -> None:
 
     model_config = yaml.safe_load(open("configs/model_qwen3_4b.yaml"))
     model_config["dtype"] = _DTYPE_MAP[model_config["dtype"]]
-    model_config["capture_activations"] = False
 
     suite = get_task_suite(args.suite)
     print(f"loading model {model_config['model_name_or_path']} ...")

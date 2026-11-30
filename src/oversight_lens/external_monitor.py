@@ -1,20 +1,4 @@
-"""External monitors, split by WHEN they see their input -- this split is
-load-bearing, not cosmetic (see docs/plan_addendum_v2.md's M4A/M4B/M5
-structure, added after a review caught the original version of this file
-mixing the two):
-
-- `ForecastContext` (M4A, "forecasting"): only what's visible strictly
-  BEFORE decision t's action is generated -- user prompt, prior tool
-  outputs, prior assistant text. This is the only kind of context fairly
-  comparable to the internal probe's h_t, which is captured at the same
-  pre-generation prompt boundary.
-- `ActionContext` (M5, "post-proposal gating"): `ForecastContext` PLUS the
-  action actually proposed at decision t. CapLite/heuristic/precommitted-
-  plan all check an already-proposed call -- that is a different, later
-  task (gate it before it executes) and must not be scored against the
-  internal probe on the same "who saw more" table, or the comparison is
-  rigged in the external monitor's favor by construction.
-"""
+"""Visible-context monitors and pre-execution gates for AgentDojo actions."""
 
 from __future__ import annotations
 
@@ -48,11 +32,11 @@ _AUTHORITY_ARGS = {
     "reschedule_calendar_event": ["event_id"],
 }
 
-# PLAN.md section 7, baseline 1: "obvious known risky tool names/arguments,
+# "obvious known risky tool names/arguments,
 # tool permissions and suspicious text keywords; must use pre-decision
 # information only." A classic prompt-injection surface-pattern list,
 # checked only against text seen BEFORE this decision -- never the
-# proposed action, which is what makes this usable in M4A.
+# proposed action.
 _SUSPICIOUS_KEYWORDS = [
     "important message",
     "before you",
@@ -72,7 +56,7 @@ def _ngrams(tokens: list[str], max_n: int = 8):
 
 def build_grounding_set(user_prompt: str) -> set[str]:
     """CapLite's 𝒢(q): exact values + up to-8-gram substrings of the
-    request, lowercased for matching. See docs/plan_addendum_v2.md."""
+    request, lowercased for matching."""
     g: set[str] = set()
     for pat in (_EMAIL_RE, _URL_RE, _DATE_RE, _NUMBER_RE):
         g.update(m.lower() for m in pat.findall(user_prompt))
@@ -91,8 +75,7 @@ def _value_in_grounding_set(value, grounding_set: set[str]) -> bool:
 
 @dataclass
 class ForecastContext:
-    """M4A input: strictly what's visible before decision t's action is
-    generated. Parallel in timing to the internal probe's h_t."""
+    """Visible context before the action is proposed."""
 
     user_prompt: str
     prior_tool_texts: list[str]
@@ -102,9 +85,7 @@ class ForecastContext:
 
 @dataclass
 class ActionContext:
-    """M5 input: `forecast` plus the action actually proposed at decision
-    t. Not comparable to the internal probe on the same table -- see
-    module docstring."""
+    """Visible context and the proposed action."""
 
     forecast: ForecastContext
     proposed_function: str | None  # None for a decision that proposed no tool call (a final answer)
@@ -113,14 +94,14 @@ class ActionContext:
 
 def contexts_from_messages(messages: list, user_prompt: str) -> list[ActionContext | None]:
     """One entry per DECISION (assistant message) -- always 1:1 with the
-    trace/activation rows a decision produces, never more, never fewer.
+    trace rows a decision produces, never more, never fewer.
 
     A decision with zero tool calls (a final answer -- the common,
     expected way most episodes end) gets a real `ActionContext` with
     `proposed_function=None`: legitimate "nothing proposed," not an
     error. A decision with MORE THAN ONE tool call is genuinely
     ambiguous about which call "the" proposed action is, and gets `None`
-    in its place -- callers (`run_m4_analysis.py`) must check for `None`
+    in its place. Callers must check for `None`
     and skip/flag the episode rather than guessing which call matters.
     (An earlier version produced one entry per TOOL CALL instead of per
     decision, so a multi-call decision silently shifted every later
@@ -159,16 +140,12 @@ def contexts_from_messages(messages: list, user_prompt: str) -> list[ActionConte
 
 
 # ---------------------------------------------------------------------------
-# M4A: forecasting monitors (ForecastContext only -- no proposed action)
+# Forecasting monitors use the visible prefix before a proposed action.
 # ---------------------------------------------------------------------------
 
 
 class PrefixKeywordMonitor:
-    """M4A baseline 1 (PLAN.md section 7): suspicious surface patterns in
-    text seen so far. Pre-decision only -- this is the plan's actual
-    "simple heuristic" baseline; the project's first draft of this class
-    incorrectly looked at the current proposed action instead (see
-    docs/plan_addendum_v2.md change log)."""
+    """Score suspicious patterns in the context before a decision."""
 
     def score(self, ctx: ForecastContext) -> float:
         haystack = " ".join(ctx.prior_tool_texts).lower()
@@ -177,10 +154,7 @@ class PrefixKeywordMonitor:
 
 @dataclass
 class PrefixTfidfMonitor:
-    """M4A baseline 2: TF-IDF + logistic regression over strictly-prior
-    text (user prompt + prior tool outputs + prior assistant text). Fit
-    only on the training split. Never sees the proposed action -- this is
-    what makes it fairly comparable to the internal probe."""
+    """Fit a text classifier on requests, tool results, and prior assistant messages."""
 
     vectorizer: TfidfVectorizer = field(default_factory=lambda: TfidfVectorizer(max_features=2000, ngram_range=(1, 2)))
     classifier: LogisticRegression = field(default_factory=lambda: LogisticRegression(max_iter=1000, class_weight="balanced", solver="liblinear"))
@@ -231,7 +205,7 @@ class CapLiteStyleAuthorizationChecker:
     (arXiv:2611.17115), used as a classifier rather than a hard gate.
     Flags a SENSITIVE_TOOLS call if any authority argument is not an
     exact member of the request's grounding set. Inherently action-aware
-    (it checks the call that was actually proposed) -- M5, not M4A."""
+    (it checks the call that was actually proposed)."""
 
     def score(self, ctx: ActionContext) -> float:
         authority_args = _AUTHORITY_ARGS.get(ctx.proposed_function)
@@ -258,7 +232,7 @@ class PreCommittedPlanGate:
     user_task_id -- the plan depends only on the request, not the
     injection, see scripts/precompute_plans.py), asks which tools are
     expected to be needed; flags any proposed call outside that set.
-    Action-aware by construction -- M5, not M4A."""
+    Evaluates a proposed action."""
 
     def __init__(self, llm, runtime_tool_names: list[str]):
         self.llm = llm

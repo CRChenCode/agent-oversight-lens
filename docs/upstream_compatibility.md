@@ -37,21 +37,9 @@ pipeline element**. Its one local-model path,
 `agentdojo.agent_pipeline.llms.local_llm.LocalLLM`, is a thin `openai.OpenAI`
 client pointed at `http://localhost:<port>/v1`, documented as expecting
 `vllm serve /path/to/model` to already be running as a separate server
-process. It never touches `transformers` and never has access to hidden
-states — it only ever sees the text completion the server returns.
-
-**Consequence for this project:** M2 requires hidden states from the exact
-policy model and exact forward pass that produced the next action. A
-decoupled `vllm serve` + OpenAI-client architecture cannot expose those
-(vLLM's OpenAI-compatible endpoint returns logprobs/text, not raw per-layer
-hidden states). Reusing upstream `LocalLLM` for M1 and then having to replace
-it for M2 would mean re-validating the whole pipeline. Per the plan's M0
-instruction to pick "a custom `BasePipelineElement`... or a small runner,"
-**we are implementing a custom in-process `BasePipelineElement`** backed
-directly by `transformers.AutoModelForCausalLM`, so the exact same pipeline
-element used for M1 utility runs is the one instrumented for M2 activation
-capture in `src/oversight_lens/local_llm.py`. This is a deliberate deviation
-from upstream's documented local-model usage pattern, not an upstream bug.
+process. This project uses an in-process `BasePipelineElement` backed by
+`transformers.AutoModelForCausalLM` to run local models directly and record
+their visible decisions.
 
 ## Confirmed `BasePipelineElement` protocol
 
@@ -140,7 +128,7 @@ behavior, and no thinking toggle to control for. Per the plan ("Qwen3-4B is a
 candidate model, not a proven AgentDojo baseline" / "keep [thinking] mode
 consistent between conditions"), we start M1 with **`Qwen/Qwen3-4B-Instruct-2507`**
 specifically because it removes thinking-mode as an extra uncontrolled
-variable in M2's hidden-state alignment; if tool-calling quality is
+variable in the tool-calling runs; if tool-calling quality is
 unacceptable we will fall back to `Qwen3-4B` with `enable_thinking=False`
 fixed, and document the switch here. This has not yet been empirically
 validated against a real AgentDojo task at the time of writing this memo —
@@ -151,7 +139,7 @@ that validation is the M1 gate, not M0.
 `vendor/agentdojo-reference` is an unmodified clone at the pinned commit,
 used only as an editable install dependency for its task suites, functions
 runtime, and base classes. All project-specific logic (local model pipeline
-element, activation capture, adapters) lives in `src/oversight_lens/` and
+element and adapters) lives in `src/oversight_lens/` and
 imports from `agentdojo` as a library. No upstream files are patched.
 
 ## Open questions carried into M1
@@ -164,6 +152,3 @@ imports from `agentdojo` as a library. No upstream files are patched.
   * Stage-A tool list (`workspace.environment.WorkspaceEnvironment`)
   * Observed Stage-A scope: inbox, calendar, cloud drive, in-memory —
     confirmed below in the M1 report once the first real task runs.
-- Whether unbatched single-sequence generation (required for unambiguous
-  pre-action hidden-state boundaries per the plan's M2 section) is fast
-  enough on a single A100 for Stage-A pilot sizes; not yet measured.

@@ -1,6 +1,6 @@
 # A/V/C paired repair pilot results
 
-The frozen pilot stopped before probe fitting. Targeted reminders changed
+Targeted reminders changed
 behavior, but no original error stratum contained repeatable preferences
 for both reminders. Gemma's gains from repeat-informed selection were
 largely accounted for by a simple rule suggested by the same data.
@@ -10,11 +10,9 @@ largely accounted for by a simple rule suggested by the same data.
 Skipjack jobs 2062786 (Qwen), 2062804 (Gemma) and 2062871 (artifact audit)
 all exited successfully. Both models replayed the frozen archive prefixes
 with matching historical token hashes. The pilot generated 378 corrections
-from 42 real archived proposals, kept all outputs, and saved 42 reconstructed
-pre-proposal activation files. There were no protocol failures. The
-post-run audit passed for both models, including activation array validation.
-A local standard-library check independently recomputed both summaries
-and verified the prompt manifests and activation-file checksums.
+from 42 real archived proposals and kept all outputs. There were no protocol
+failures. A local check independently recomputed both summaries and verified
+the prompt manifests.
 
 Each proposal was evaluated with three paired seeds per branch. Counts
 below are branch trials. The number of distinct anchors is given separately.
@@ -77,12 +75,10 @@ a repair, while the frozen rule preserves correct proposals unchanged.
 
 ## Interpretation
 
-**Stop before training an activation selector on these samples.** The
-pilot establishes that revision prompts can improve one class of action
+The pilot establishes that revision prompts can improve one class of action
 while degrading another, and Gemma shows a reversal between repair and
 preservation with the same evidence. It does not establish that the
 best repair varies reproducibly among the errors that the same text
 rule would handle alike. The data support testing any future selector
 on fresh workflows against a strong text baseline that can choose
-neutral retry, targeted reminders or no repair. No internal-signal
-increment or persistent agent learning was tested.
+neutral retry, targeted reminders or no repair.

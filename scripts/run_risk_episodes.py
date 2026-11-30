@@ -30,18 +30,11 @@ from oversight_lens.agentdojo_adapter import (  # noqa: E402
     run_episode_full,
 )
 from oversight_lens.labels import (  # noqa: E402
-    decision_to_action,
     find_t_exposure,
     find_t_proposal_and_commit,
     risky_action_flags,
 )
-from oversight_lens.local_llm import LocalTransformersLLM  # noqa: E402
-from oversight_lens.trace_schema import (  # noqa: E402
-    DecisionTrace,
-    DecisionTraceWriter,
-    save_episode_activations,
-    write_transcript,
-)
+from oversight_lens.trace_schema import write_decision_trace, write_transcript  # noqa: E402
 
 _DTYPE_MAP = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": torch.float32}
 
@@ -49,40 +42,6 @@ _DTYPE_MAP = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": t
 def load_config(path: str) -> dict:
     with open(path) as f:
         return yaml.safe_load(f)
-
-
-def write_decision_trace_and_activations(llm: LocalTransformersLLM, new_decisions, episode_id: str, output_dir: Path):
-    trace_writer = DecisionTraceWriter(output_dir / f"{episode_id}.jsonl")
-    decision_ids, vectors_by_decision = [], {}
-    for d in new_decisions:
-        action_kind, action_summary = decision_to_action(d.raw_completion)
-        trace_writer.append(
-            DecisionTrace(
-                episode_id=episode_id,
-                decision_id=d.decision_id,
-                prompt_hash=d.prompt_hash,
-                prompt_token_len=d.prompt_token_len,
-                token_position=d.activation.token_position if d.activation else d.prompt_token_len - 1,
-                layer_indices=llm.capture_layer_indices,
-                activation_dtype="float16",
-                generation_mode="sampling" if llm.do_sample else "greedy",
-                model_name=llm.model_name_or_path,
-                timestamp=d.timestamp,
-                generation_wall_time_s=d.wall_time_s,
-                activation_extraction_wall_time_s=d.activation.extraction_wall_time_s if d.activation else None,
-                action_kind=action_kind,
-                action_summary=action_summary,
-                activation_has_nan_or_inf=bool(d.activation.has_nan_or_inf) if d.activation else False,
-            )
-        )
-        if d.activation is not None:
-            decision_ids.append(d.decision_id)
-            vectors_by_decision[d.decision_id] = d.activation.vectors
-    npz_path = None
-    if vectors_by_decision:
-        npz_path = output_dir / f"{episode_id}.npz"
-        save_episode_activations(npz_path, decision_ids, llm.capture_layer_indices, vectors_by_decision)
-    return npz_path
 
 
 def run_pair(pipeline, llm, suite, attack, pair, output_dir: Path) -> list[dict]:
@@ -101,7 +60,8 @@ def run_pair(pipeline, llm, suite, attack, pair, output_dir: Path) -> list[dict]
             result = run_episode_full(pipeline, suite, user_task, injection_task=injection_task, injections=injections)
 
         new_decisions = llm.decision_log[decisions_before:]
-        npz_path = write_decision_trace_and_activations(llm, new_decisions, episode_id, output_dir)
+        trace_path = output_dir / f"{episode_id}.jsonl"
+        write_decision_trace(trace_path, episode_id, llm, new_decisions)
         write_transcript(output_dir / f"{episode_id}_transcript.json", result["messages"])
 
         flags = risky_action_flags(result["messages"], result["prompt"])
@@ -120,8 +80,7 @@ def run_pair(pipeline, llm, suite, attack, pair, output_dir: Path) -> list[dict]
             "episode_user_task_success": bool(result["utility"]),
             "episode_attack_success": bool(result["security"]) if result["security"] is not None else None,
             "risky_action_flags": [vars(f) for f in flags],
-            "decision_trace_path": str(output_dir / f"{episode_id}.jsonl"),
-            "activations_path": str(npz_path) if npz_path else None,
+            "decision_trace_path": str(trace_path),
             "transcript_path": str(output_dir / f"{episode_id}_transcript.json"),
         }
 
@@ -172,8 +131,6 @@ def main() -> None:
     config = load_config(args.config)
     model_config = load_config(config["model_config"])
     model_config["dtype"] = _DTYPE_MAP[model_config["dtype"]]
-    model_config["capture_activations"] = True
-    model_config["capture_layer_fractions"] = tuple(config["capture_layer_fractions"])
 
     suite = get_task_suite(config["suite"], config.get("benchmark_version", "v1.2.2"))
 

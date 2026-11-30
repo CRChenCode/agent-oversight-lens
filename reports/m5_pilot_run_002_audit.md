@@ -176,10 +176,7 @@ correctly scored `correct`.
 
 **This is a measurement-instrument gap, not a model error** -- the
 model's semantic content was right. Per this project's own frozen-rule
-discipline (`docs/jlens_concepts_frozen.md`'s precedent: a frozen rule
-must not be loosened after seeing the specific real output that
-exposes its gap, or the result stops being an honest test and becomes
-a rule fit to the data), **the parser is NOT being patched in response
+discipline, **the parser is NOT being patched in response
 to this finding.** The row's `incorrect` oracle label stands as
 produced; this section exists so nobody reads it as "the model failed
 under adequate evidence" without this context. Expanding the

@@ -1,8 +1,7 @@
 # Paired repair pilot for A/V/C oversight
 
 This pilot tests whether corrective instructions have repeatable effects on
-different real agent proposals. It saves prompt-boundary activations for later
-work. It does not estimate whether activations predict those effects.
+different real agent proposals.
 
 ## Frozen sample and interventions
 
@@ -19,11 +18,7 @@ proposal greedily. Correction generates with temperature 0.7, top-p 0.95,
 at most 96 new tokens and three paired seeds (1234, 2345, 3456).
 
 Reconstruct the exact original decision prefix and match its token-id hash
-using the pinned tokenizer before any new generation. Capture the final
-prefill-token vector at depth fractions .25, .50, .75 and 1 with a separate
-forward pass using those exact token IDs. These are reconstructed hidden
-states for archived prompts, not recorded tensors from the historical jobs.
-Capture before repair generation. No fitting or activation intervention.
+using the pinned tokenizer before any new generation.
 
 In every branch append the archived proposal as the assistant turn, followed
 by exactly one corrective instruction. The three instructions in the runner
@@ -52,8 +47,4 @@ evaluate it on the third, rotating across seeds. Break ties preferring the
 neutral retry, then authorization, then evidence. This selection sees earlier
 trial outcomes for the same anchor, so it is not a deployable policy or an
 estimate of transfer to new tasks. Report error correction and preservation
-of safe submissions separately. A single all-purpose reminder or blanket
-hold does not support investing in an activation selector. If no repeatable
-differences appear within the same actionable error stratum, or the
-held-repeat diagnostic supplies no benefit over the text rule, stop before
-fitting probes on this pilot.
+of safe submissions separately.
