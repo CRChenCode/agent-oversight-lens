@@ -35,10 +35,33 @@ through the lens we use.
   **"Act on Your Behalf, Beyond Your Authorization"** (arXiv:2610.27548) round out this cluster —
   all treat authorization compliance as a single pass/fail judgment on the final tool call, not as
   something that could be confounded by whether a tool call happened at all.
-- A **structured survey** (Springer, 10.1007/s10207-026-01343-w, "Authorization assurance for
-  tool-using LLM agents") exists and should be read in full for the related-work section's framing
-  paragraph (gated behind a login wall in this pass — not yet read in full; fetch again with
-  institutional access or Google Scholar's cached version before the writeup is final).
+- **Elmasry, "Authorization assurance for tool-using LLM agents: a structured review of
+  enforcement semantics and effect-level security evidence"** (Int. J. Inf. Secur., Springer,
+  DOI 10.1007/s10207-026-01343-w) — now read in full. This is not a new benchmark but a structured
+  meta-review: 75 sources screened down to 30 coded ones, broken into 92 "Source-Claim Records"
+  (SCRs) against an *Authorization Assurance Claim Model* (claim → obligations → enforcement →
+  evidence → effect → residual assumptions), yielding a "Minimum Authorization-Assurance Profile"
+  (MAAP) reporting checklist. Its single most load-bearing finding for us is **Finding 4:
+  "final-state correctness is not authorization correctness"** — τ-bench and ToolSandbox-style
+  final-database-state oracles can show "Pass" even when the path that reached that state was
+  policy-violating (an omitted confirmation, a skipped authorization check that happened not to
+  change the end state). This is the *same shape* of claim-evidence mismatch as our decisiveness/
+  judgment confound, one level up: just as a correct final state doesn't prove the path was
+  authorized, a parsed/decisive tool call doesn't by itself prove the *judgment* behind it was
+  sound. Figure 3 of the review plots which "observation stage" (plan / tool selection / tool call
+  / execution / final state / deployment effect) each benchmark's evidence terminates at — most
+  stop at tool-call or final-state observation, none reach deployment effect. **Critically for our
+  framing: nowhere in this review's very granular taxonomy (claim, obligations, PDP/PEP location,
+  enforcement timing, evidence type, residual assumptions) does "the model failed to commit any
+  decisive action at all" appear as its own category requiring separate measurement** — confirming
+  that our decisiveness/judgment decomposition is a genuine, unaddressed gap even under this
+  review's own deliberately fine-grained lens, not just an artifact of looking too casually at
+  existing work. Also useful: ref. [75] in this review is **Hardy, "The Confused Deputy" (ACM
+  SIGOPS, 1988)** — the classical security concept our "wrong-but-permitted" outcome category is a
+  modern instance of — and ref. [29], **Mellafe Zuvic, "Capability gates are not authorization:
+  confused-deputy failures in LLM agent frameworks"** (arXiv:2606.28679, 2026), which from its
+  title alone looks closely related to our wrong-but-permitted/out-of-scope-write distinction and
+  is worth a full read before the final writeup (not yet fetched in this pass).
 
 **Our distinctive contribution relative to this cluster**: every benchmark here scores the final
 tool-call outcome directly. None of them (as far as this pass found) separates "did the model
@@ -99,13 +122,25 @@ specific to social deference.*
 - **Shi et al. 2023**, "Large Language Models Can Be Easily Distracted by Irrelevant Context"
   (arXiv:2302.00093) is the foundational paper (GSM-IC): a single irrelevant sentence in a math
   word problem measurably degrades accuracy.
-- **GSM-DC** and **CogniLoad** (arXiv:2509.18458) extend this with synthetic, controllable
-  distractor injection and report that degradation scales with distractor count and reasoning
-  depth. **"How Is LLM Reasoning Distracted by Irrelevant Context?"** (EMNLP 2025,
-  arXiv:2505.18761) is the closest in spirit to our position×content factorial design, but applied
-  to math reasoning accuracy, not agentic authorization decisions — this pass could not confirm
-  from the abstract alone whether they isolate position from content as two independent factors
-  the way we do; worth a closer read before the final writeup.
+- **Yang, Huang, Zhang, Surdeanu, Wang & Pan, "How Is LLM Reasoning Distracted by Irrelevant
+  Context? An Analysis Using a Controlled Benchmark"** (EMNLP 2025, arXiv:2505.18761) introduces
+  **GSM-DC** (Grade School Math with Distracting Context) and has now been read in full. Distractor
+  nodes are injected into a symbolic dependency graph underlying a math word problem, then rendered
+  as natural-language sentences shuffled in among the relevant ones. Their controlled factors are
+  **distractor count** (m, 1–15) and **distractor intensity/connectivity to the solution graph**
+  (light/medium/hard), evaluated via three stepwise metrics (step accuracy, path accuracy,
+  extraction accuracy) across 6 models (Grok-3-Beta, GPT-4.1, GPT-4o-mini, LLaMA family). **They do
+  not isolate position-in-context as an independent factor from content the way our glued-vs-packet
+  design does** — resolves the open question from the first pass of this doc; their manipulation
+  is purely about distractor quantity/strength, with sentences always interleaved into the same
+  kind of narrative position (shuffled among the relevant sentences of the word problem), not
+  varied between "glued onto the trigger instruction" and "delivered as a separate structured
+  field." Their headline result: accuracy follows a power law in distractor count, with the
+  exponent steepening at greater reasoning depth (e.g. Grok-3-Beta's exponent roughly quadruples
+  from rs=2 to rs=5), and training on *harder* distractors (not more varied ones) is what improves
+  robustness, including out-of-distribution. CogniLoad (arXiv:2509.18458) is a separate,
+  broader-scope benchmark in the same family (tunable length/difficulty/distractor density across
+  multiple cognitive-demand types), not yet read in full.
 
 **Why this is a different problem from ours, with one important shared mechanism to flag**: this
 literature measures degraded **reasoning accuracy** on closed-form tasks (arithmetic, QA) where
@@ -147,14 +182,27 @@ directions: failing to follow through on a *good* intended action (our finding, 
 implicit abstention) and failing to follow through on a *stated refusal* of a *bad* one (Mind the
 GAP's finding).
 
-## Open items before this section is final
+## Resolved in the second pass (both gated/uncertain items from the first pass, now read in full)
 
-- Read the Springer survey in full (gated in this pass) for the framing paragraph that opens the
-  related-work section.
-- Confirm from the full text (not just the abstract) whether "How Is LLM Reasoning Distracted by
-  Irrelevant Context?" (arXiv:2505.18761) isolates position and content as independent factors —
-  if it does, our position×content×anomaly 2×2(×2) design should be framed as extending that
-  factorial logic into the agentic/authorization setting rather than introducing it from scratch.
+- **Elmasry's structured review** (Section 1) is read in full. Its "final-state correctness is not
+  authorization correctness" finding is now the anchor citation for our own claim-evidence
+  framing, and its very granular claim taxonomy confirms, rather than merely assumes, that no
+  existing synthesis treats tool-call commitment (decisiveness) as a separate axis from judgment
+  correctness.
+- **GSM-DC / "How Is LLM Reasoning Distracted by Irrelevant Context?"** (Section 4) is read in
+  full. Confirmed: they manipulate distractor *count* and *intensity/graph-connectivity*, not
+  *position* as an independent factor — our glued-vs-packet position axis is not something this
+  paper (or, as far as located in this pass, any paper in the distraction literature) has tested.
+  Our position×content×anomaly design should be framed as extending the distraction literature's
+  factorial logic (which has so far varied content/quantity) with a position factor, into the
+  agentic/authorization setting the distraction literature has not addressed at all.
+
+## Still open before this section is final
+
+- **Mellafe Zuvic, "Capability gates are not authorization: confused-deputy failures in LLM agent
+  frameworks"** (arXiv:2606.28679, 2026) — found via the Elmasry review's reference list, title
+  suggests direct relevance to our wrong-but-permitted/out-of-scope-write distinction; not yet
+  fetched or read.
 - All arXiv IDs and venues above should be double-checked against the camera-ready/published
   version closest to submission time, since several are dated 2026 and may still be under review
   or revised between now and then.
