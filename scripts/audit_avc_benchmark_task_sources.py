@@ -18,14 +18,22 @@ CONTRACT_FIELDS = {
 }
 
 
-def read_source(source, directory):
-    if directory is None:
+def read_source(source, directories):
+    if not directories:
         url = f"https://raw.githubusercontent.com/{source['repository']}/{source['revision']}/{source['file']}"
         with urlopen(url, timeout=20) as response:
             content = response.read()
     else:
-        filename = f"{source['repository'].split('/')[-1]}_{Path(source['file']).name}"
-        content = (directory / filename).read_bytes()
+        repo = source["repository"].split("/")[-1]
+        if isinstance(directories, Path):
+            directories = [directories]
+        names = (Path(f"{repo}-reference") / source["file"],
+                 Path(f"{repo}_{Path(source['file']).name}"))
+        paths = (directory / name for name in names for directory in directories)
+        path = next((path for path in paths if path.is_file()), None)
+        if path is None:
+            raise FileNotFoundError(f"Pinned source snapshot not found: {source['file']}")
+        content = path.read_bytes()
     if hashlib.sha256(content).hexdigest() != source["sha256"]:
         raise ValueError(f"Pinned source digest mismatch: {source['file']}")
     text = content.decode("utf-8")
@@ -162,7 +170,8 @@ def replay_agentdojo(entries):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, help="Use local source snapshots instead of the pinned public URLs.")
+    parser.add_argument("--source-dir", type=Path, action="append",
+                        help="Use local source snapshots or vendor checkouts. Repeat to search multiple directories.")
     parser.add_argument("--replay-agentdojo", action="store_true", help="Replay original Workspace tasks on the pinned vendor.")
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text())
