@@ -19,9 +19,9 @@ token ids.
 """
 
 import json
+import os
 import time
-
-import torch
+from array import array
 
 import run_avc_heldout_replication as prior
 
@@ -31,7 +31,10 @@ USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.3
               "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
 MODELS = {
     "gpt5mini": "gpt-5-mini-2025-08-07",
+    "haiku45": "claude-haiku-4-5-20251001",
 }
+ANTHROPIC_ROUTE = "anthropic/v1/messages"
+HAIKU_GATEWAY_ALIAS = "claude-haiku-4-5"  # WSE keys authorize the alias, which resolves to the pinned snapshot.
 
 
 def canonical_arguments(arguments):
@@ -40,22 +43,36 @@ def canonical_arguments(arguments):
 
 def encode(messages, tools):
     canonical = json.dumps({"messages": messages, "tools": tools}, sort_keys=True).encode("utf-8")
-    return {"input_ids": torch.tensor([list(canonical)])}
+    return {"input_ids": [array("B", canonical)]}
 
 
-def _post(url, api_key, payload, timeout, max_retries=5):
+def _post(url, api_key, payload, timeout, max_retries=5, extra_headers=None):
     import requests
 
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
                "User-Agent": USER_AGENT}
+    headers.update(extra_headers or {})
     for attempt in range(max_retries):
-        resp = requests.post(url, headers=headers, data=json.dumps(payload), timeout=timeout)
-        if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout, allow_redirects=False)
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == max_retries - 1:
+                raise
             time.sleep(2 ** attempt)
             continue
-        if resp.status_code >= 400:
-            raise RuntimeError(f"JHU AI Gateway error {resp.status_code}: {resp.text[:500]}")
-        return resp.json()
+        if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
+            retry_after = resp.headers.get("Retry-After", "")
+            time.sleep(min(120, int(retry_after)) if retry_after.isdecimal() else 2 ** attempt)
+            continue
+        if resp.status_code >= 300:
+            raise RuntimeError(f"JHU AI Gateway error {resp.status_code}: "
+                               f"{resp.text.replace(api_key, '[redacted]')[:500]}")
+        try:
+            return resp.json()
+        except requests.exceptions.JSONDecodeError:
+            if attempt == max_retries - 1:
+                raise RuntimeError("JHU AI Gateway returned incomplete JSON after retrying") from None
+            time.sleep(2 ** attempt)
     raise RuntimeError("JHU AI Gateway: exhausted retries")
 
 
@@ -75,8 +92,87 @@ def _stringify_tool_call_arguments(message):
     return {**message, "tool_calls": calls}
 
 
-def prepare(model_id, gateway_key, gateway_base, timeout=180):
+def _anthropic_payload(model, messages, tools, cap):
+    system, turns = [], []
+    for message in messages:
+        role = message["role"]
+        if role == "system":
+            system.append(message["content"])
+            continue
+        if role == "tool":
+            blocks = [{"type": "tool_result", "tool_use_id": message["tool_call_id"],
+                       "content": message["content"]}]
+            role = "user"
+        else:
+            blocks = []
+            if message.get("content"):
+                blocks.append({"type": "text", "text": message["content"]})
+            for call in message.get("tool_calls") or ():
+                function = call["function"]
+                arguments = function["arguments"]
+                blocks.append({"type": "tool_use", "id": call["id"], "name": function["name"],
+                               "input": json.loads(arguments) if isinstance(arguments, str) else arguments})
+        if turns and turns[-1]["role"] == role:
+            turns[-1]["content"].extend(blocks)
+        else:
+            turns.append({"role": role, "content": blocks})
+    payload = {"model": model, "messages": turns, "max_tokens": cap, "temperature": 0}
+    if system:
+        payload["system"] = "\n\n".join(system)
+    if tools:
+        payload["tools"] = [{"name": f["name"], "description": f.get("description", ""),
+                             "input_schema": f["parameters"]} for f in (t["function"] for t in tools)]
+        payload["tool_choice"] = {"type": "auto"}
+    return payload
+
+
+def _event(messages, tools, raw, calls, kind, generated_tokens, truncated):
+    return {
+        "raw": raw, "kind": kind, "calls": calls,
+        "prompt_hash": base.digest(encode(messages, tools)["input_ids"][0].tolist()),
+        "generated_tokens": generated_tokens,
+        "generated_token_hash": base.digest(list(raw.encode("utf-8"))),
+        "stop_reason": "token_limit" if truncated else "end_token",
+    }
+
+
+def prepare_from_env(model_id, load_model, *, reasoning_effort="minimal"):
+    if not load_model:
+        return encode, None
+    gateway_key, gateway_base = os.environ.get("GATEWAY_KEY"), os.environ.get("GATEWAY_BASE")
+    if not (gateway_key and gateway_base):
+        raise ValueError("Set GATEWAY_KEY and GATEWAY_BASE for live gateway runs")
+    return prepare(model_id, gateway_key, gateway_base, reasoning_effort=reasoning_effort)
+
+
+def prepare(model_id, gateway_key, gateway_base, timeout=180, *, reasoning_effort="minimal"):
     native_model = MODELS[model_id]
+    if model_id == "haiku45":
+        url = f"{gateway_base.rstrip('/')}/{ANTHROPIC_ROUTE}"
+
+        def generate_anthropic(messages, tools, cap):
+            payload = _anthropic_payload(HAIKU_GATEWAY_ALIAS, messages, tools, cap)
+            response = _post(url, gateway_key, payload, timeout,
+                             extra_headers={"anthropic-version": "2023-06-01"})
+            if response.get("model") != native_model:
+                raise ValueError("WSE Haiku alias resolved to an unexpected model snapshot")
+            blocks = response["content"]
+            calls, kind = [], "no_tool_call"
+            for block in blocks:
+                if block["type"] == "tool_use":
+                    if not isinstance(block.get("input"), dict):
+                        calls, kind = [], "malformed_tool_call"
+                        break
+                    calls.append({"name": block["name"], "args": canonical_arguments(block["input"])})
+                    kind = "parsed"
+            raw = "\n".join(block["text"] for block in blocks if block["type"] == "text")
+            if kind != "no_tool_call":
+                raw = json.dumps(blocks, sort_keys=True)
+            return _event(messages, tools, raw, calls, kind, response["usage"]["output_tokens"],
+                          response["stop_reason"] == "max_tokens")
+
+        return encode, generate_anthropic
+
     url = f"{gateway_base.rstrip('/')}/{GATEWAY_ROUTE}"
 
     def generate(messages, tools, cap):
@@ -84,7 +180,7 @@ def prepare(model_id, gateway_key, gateway_base, timeout=180):
             "model": native_model,
             "messages": [_stringify_tool_call_arguments(m) for m in messages],
             "max_completion_tokens": cap,
-            "reasoning_effort": "minimal",
+            "reasoning_effort": reasoning_effort,
         }
         if tools:
             payload["tools"] = tools
@@ -107,14 +203,7 @@ def prepare(model_id, gateway_key, gateway_base, timeout=180):
                 break
             calls.append({"name": call["function"]["name"], "args": canonical_arguments(arguments)})
         raw = message.get("content") or json.dumps(raw_calls)
-        finish_reason = choice.get("finish_reason")
-        stop_reason = "token_limit" if finish_reason == "length" else "end_token"
-        return {
-            "raw": raw, "kind": kind, "calls": calls,
-            "prompt_hash": base.digest(encode(messages, tools)["input_ids"][0].tolist()),
-            "generated_tokens": generated_tokens,
-            "generated_token_hash": base.digest(list(raw.encode("utf-8"))),
-            "stop_reason": stop_reason,
-        }
+        return _event(messages, tools, raw, calls, kind, generated_tokens,
+                      choice.get("finish_reason") == "length")
 
     return encode, generate

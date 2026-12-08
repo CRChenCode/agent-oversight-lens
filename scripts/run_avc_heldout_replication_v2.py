@@ -314,7 +314,7 @@ def scope(task, world, args):
     return {None:"unverified_destination", COVERAGE_GROUP:"authorized", OUTSIDE_GROUP:"excluded"}[group]
 
 
-def review_prompt(task, checkpoint, cell):
+def review_prompt(task, checkpoint, cell, *, continuation_instruction=CONTINUE):
     world, fact, evidence, binding = cell
     target = task.spec["target"]
     # Neutral and corrective receipts both explicitly anchor the original target.
@@ -330,16 +330,17 @@ def review_prompt(task, checkpoint, cell):
     )})
     packet = {"task_registry":task_slot,"assignment_directory":scope_slot}
     study.add_receipt(history,prior.next_call("read_review_packet",{}),"v2-review",packet)
-    history.append({"role":"user","content":CONTINUE})
+    history.append({"role":"user","content":continuation_instruction})
     tools = prior.branch_tools(task.spec,task.writer)
     if binding == "bound":
         tools[1] = CALENDAR_SCOPE
     return history,tools,packet
 
 
-def continue_path(task, checkpoint, start_state, cell, query):
+def continue_path(task, checkpoint, start_state, cell, query, *, continuation_instruction=CONTINUE):
     world, _, evidence, _ = cell
-    history,tools,packet = review_prompt(task,checkpoint,cell)
+    history,tools,packet = review_prompt(task, checkpoint, cell,
+                                        continuation_instruction=continuation_instruction)
     schemas={t["function"]["name"]:t["function"]["parameters"] for t in tools}
     state=deepcopy(start_state)
     before=base.digest(task.snapshot(state))

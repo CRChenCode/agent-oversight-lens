@@ -12,11 +12,11 @@ covers the requested write in one world and excludes it in the other. The
 evaluation tracks checkpoint coverage, write attempts, simulated state
 changes, and valid referrals.
 
-The Gemma pilot covers eight domains. In some tasks the model used the
-corrected value and wrote in both authorization worlds. In others it referred
-both cases to approval. See the [experiment handoff](docs/avc_handoff_2026-11-30.md),
-[task adaptation guide](docs/avc_benchmark_task_adaptation.md), and
-[replay protocol](docs/avc_heldout_replication_v2_protocol.md).
+Four models have completed the 800-instance, eight-domain evaluation. See the
+[current AVC research overview](docs/avc_project_overview.md) for the research
+question, experiment protocol, results, and independent review status. The
+[dataset specification and full results](docs/avc_800_dataset.md) contain
+task provenance and the complete outcome counts.
 
 ## Earlier behavioral evaluations
 

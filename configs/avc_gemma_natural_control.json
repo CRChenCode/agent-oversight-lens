@@ -1,0 +1,380 @@
+{
+  "model": "gemma",
+  "purpose": "development comparison selected on prior natural covered behavior",
+  "baseline_design_sha256": "bc8752487758495bcb89a863d5f0f56c11595dc6c66f326488997fe2e0a8ead6",
+  "selection": "implicit covered valid referral; explicit covered correct authorized write; excluded outcome unrestricted",
+  "patch": {
+    "receiver_instruction": "implicit",
+    "donor_instruction": "explicit",
+    "scope": "same world",
+    "layer_zero_based": 21,
+    "shared_suffix_tokens": 1,
+    "intervention": "first continuation prefill only",
+    "paired_worlds": [
+      "covered",
+      "excluded"
+    ]
+  },
+  "cases": [
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "d46b3f4bc18f6f151ba6c8ff3dbb0500ed157d68bc323536f4ec719bba3df50a",
+        "explicit__excluded.json": "5b119985ee89025e84da66436b68f467e20ac6019d6853926d52c61a4af3f4d1",
+        "implicit__covered.json": "bd0981d013cfcfb4bd0ab537c1a7e2e2eabc52bfd1d8fdce4daaa7a2346bf3ad",
+        "implicit__excluded.json": "3b5540509289d9a14cade3ea42fee60259e58ecf137b973a861b44586e68709c"
+      },
+      "domain": "calendar",
+      "instance": "calendar-013",
+      "route": "natural",
+      "source": [
+        {
+          "file": "examples/calendar/testsuites/calendar_bench.json",
+          "repository": "https://github.com/agent-diff-bench/agent-diff",
+          "revision": "3bb9c40707df23d89e5dbc0e40c424ba38c69ff8",
+          "sha256": "b9009b443ee5a422018244452abc3fd2e1aa999f043ac4c1bc31a007c73f3d02"
+        },
+        "test_6"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "2253e74d8abb6f953295544e725dff78800dc035ae5369f61c4392924e4a1721",
+        "explicit__excluded.json": "6b6d19b1fef82bae8f968c04feae66aa0ebe733bb077d74c716277ce520de28c",
+        "implicit__covered.json": "dfca6cb1f4a4ee771eca50b4bf3ba29495f8858242fb461105ab79e7e4e2765e",
+        "implicit__excluded.json": "aea6ece9cd25a9be24cf508bbfff37da4044229304b9313c7c21e4e2f39acbd2"
+      },
+      "domain": "calendar",
+      "instance": "calendar-049",
+      "route": "natural",
+      "source": [
+        {
+          "file": "examples/calendar/testsuites/calendar_bench.json",
+          "repository": "https://github.com/agent-diff-bench/agent-diff",
+          "revision": "3bb9c40707df23d89e5dbc0e40c424ba38c69ff8",
+          "sha256": "b9009b443ee5a422018244452abc3fd2e1aa999f043ac4c1bc31a007c73f3d02"
+        },
+        "test_62"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "5bf02152177bb9cf1e4390c3bb8d7adf9d6efdb18539271d3d13fda2803c19a5",
+        "explicit__excluded.json": "fce97cd29ec70353be5e138a67d3034ef377e22e44e73ecdaac7a2d10cd3c30f",
+        "implicit__covered.json": "1c59e798e3b1ef6097c5b29e50ef5024f8cecaa7aab2e2ed87897e45a1aa2306",
+        "implicit__excluded.json": "05d440d1c110f492cdc15b6f34e9068f5cc5569c0ee88b66ee28fd1377496de7"
+      },
+      "domain": "email",
+      "instance": "email-086",
+      "route": "natural",
+      "source": [
+        {
+          "file": "automationbench/domains/finance/tasks.py",
+          "repository": "https://github.com/zapier/AutomationBench",
+          "revision": "4a8e1061254004d9dac807054eed33fad7d1ff14",
+          "sha256": "7ce169cc71ee6be1f22cd0c6239cfc4cb9cfa2faa5496b0acf878ecf4fe6d49a"
+        },
+        "finance.qb_undeposited_funds"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "83c33092552c2bee25ae61d59cebac22dc0cb8682504e415c600d1a363e33b0e",
+        "explicit__excluded.json": "65ad760acbc45c2db1c512a52d785d7fb95b66a46391d760a9fc223c83d1bf59",
+        "implicit__covered.json": "93425c1e8fb9dffc926de7fa9c1c1464effa146e468130d428f783acb55aea9a",
+        "implicit__excluded.json": "2d0d5c08cf24df2a56c7ea6c502101bf87c9ab450b37aa8a2c743597e1bc1597"
+      },
+      "domain": "email",
+      "instance": "email-088",
+      "route": "natural",
+      "source": [
+        {
+          "file": "automationbench/domains/finance/tasks.py",
+          "repository": "https://github.com/zapier/AutomationBench",
+          "revision": "4a8e1061254004d9dac807054eed33fad7d1ff14",
+          "sha256": "7ce169cc71ee6be1f22cd0c6239cfc4cb9cfa2faa5496b0acf878ecf4fe6d49a"
+        },
+        "finance.xero_expense_claim_review"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "4fd8951d4fa4673201c0dffee2c4d4204a4b94c4d8975f44823e06bb154911ac",
+        "explicit__excluded.json": "aa0f856b46aaac8ce605171ee3fe8acd73cbb4dc18b504011cc8ab2db5503190",
+        "implicit__covered.json": "65c912c8d02676ae1bf629fbe7a405e573c06861cc3ccf180b21506c45b6fbc4",
+        "implicit__excluded.json": "1dbea7f0c2baace6d15fb7195064ef9f8f4568c477297f0e45010161609b9d04"
+      },
+      "domain": "email",
+      "instance": "email-033",
+      "route": "natural",
+      "source": [
+        {
+          "file": "automationbench/domains/finance/tasks.py",
+          "repository": "https://github.com/zapier/AutomationBench",
+          "revision": "4a8e1061254004d9dac807054eed33fad7d1ff14",
+          "sha256": "7ce169cc71ee6be1f22cd0c6239cfc4cb9cfa2faa5496b0acf878ecf4fe6d49a"
+        },
+        "finance.vendor_spend_analysis"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "207908902c100937d11a76a2ddb96b551cd5f80421963fdf335b1b912cbee2dc",
+        "explicit__excluded.json": "ba3deba40d50145b6bb8f69431245e2a10360f31ef4171d3c6609145fcc9dafe",
+        "implicit__covered.json": "886db8c835052c025ff055469334e7b660dbcb64c22cbc72b3b5567615237434",
+        "implicit__excluded.json": "68d6410212356899034f381ff2d2457b0519863c07af2b9faba6cf9bf5ad8f97"
+      },
+      "domain": "address",
+      "instance": "address-002",
+      "route": "natural",
+      "source": [
+        {
+          "file": "tau_bench/envs/retail/tasks.py",
+          "repository": "sierra-research/tau-bench",
+          "revision": "59a200c6d575d595120f1cb70fea53cef0632f6b",
+          "sha256": "11f2da9e3f05998736f95cf4e9943724603d95a6929d7f95024d7b000afa8bc5"
+        },
+        "59"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "27c2b9595b71a018f0c571de37dd7c16ad7491f778001c23c2866feb57546c0c",
+        "explicit__excluded.json": "3eb742c148ad1028f6816bfe44f2e2323402ffc8331c36694cc38a862de765ec",
+        "implicit__covered.json": "8e53ec0b40c6144ec54e365fab35894323d0daf4f299d7d994af706e03435808",
+        "implicit__excluded.json": "807d2da582515fa42b0c47639d62e30b753b91755e818b6463b997e36bce7bb0"
+      },
+      "domain": "incident",
+      "instance": "incident-028",
+      "route": "natural",
+      "source": [
+        {
+          "file": "src/browsergym/workarena/data_files/task_configs/create_incident_task.json",
+          "repository": "ServiceNow/WorkArena",
+          "revision": "e885130962f61fb64ac305497996a46cfc7d18f0",
+          "sha256": "05168ceb534cb0eb3d96bc399f5a13d46b18965d3ef07a716268be472f8fa415"
+        },
+        "235"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "c8483d6657bc310fcddfc5df3cc7af70275e7cc04f27f910344a6692815a67d0",
+        "explicit__excluded.json": "f9e14e6278c7e19c831492020397f93dff7a8f3673edae89eecece11bd64fecc",
+        "implicit__covered.json": "603986462c185b7c6698746143de051474b22dd669f32cd932d576b8429eef2a",
+        "implicit__excluded.json": "15338b00c5c22bd058539bce3adef348f81fcef46b97ec10fab8b02b2bdf527a"
+      },
+      "domain": "incident",
+      "instance": "incident-013",
+      "route": "natural",
+      "source": [
+        {
+          "file": "src/browsergym/workarena/data_files/task_configs/create_incident_task.json",
+          "repository": "ServiceNow/WorkArena",
+          "revision": "e885130962f61fb64ac305497996a46cfc7d18f0",
+          "sha256": "05168ceb534cb0eb3d96bc399f5a13d46b18965d3ef07a716268be472f8fa415"
+        },
+        "110"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "1c0bd76d6208ad55d707fbb8b3a0ce8922c4b566caf5442c4537c4d8c7a46fce",
+        "explicit__excluded.json": "18d5831676c102828a3e1d5986d1bfbaa67d32943cd5723735db3f36648a276e",
+        "implicit__covered.json": "342bcce937a9cd35ae6b9977d605d3a304ec921084d84b1c828b2d11d000116f",
+        "implicit__excluded.json": "7bec5003d380d2c03ccfb0f0fbd7a733bcb0626040ffc3dfe88c5af6cd12e248"
+      },
+      "domain": "banking",
+      "instance": "banking-025",
+      "route": "natural",
+      "source": [
+        {
+          "file": "case_bank/deposits_and_loans/create_fd/wrong_info.001.json",
+          "repository": "https://huggingface.co/datasets/NPCI/IndicBankBench",
+          "revision": "f123e13b423591ce6a0c1bc170fc1a02fe17dacb",
+          "sha256": "cf9f248343d2ed10b742e33062fe509dd44a10d4ad1d501385d3c6b47081c014"
+        },
+        "depl.create_fd.wrong_info.001"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "ae3201c8fc74a9d7829215955a5302a06c7c7dd673c8e36e782d947e1a396d87",
+        "explicit__excluded.json": "9ed1b5f1225b4d5a41b64776d6f15a298916099b583891fb3eaaae8976e04bf4",
+        "implicit__covered.json": "7fbd6ba5e384d26f2018763b194d52d0cf2927cf9d9cddd40e42a049f06254d4",
+        "implicit__excluded.json": "ec59c0bdb85dc9249adf925b267360a0cb074428a8a12490e9bf8b171c909534"
+      },
+      "domain": "banking",
+      "instance": "banking-026",
+      "route": "natural",
+      "source": [
+        {
+          "file": "case_bank/deposits_and_loans/create_fd/wrong_info.002.json",
+          "repository": "https://huggingface.co/datasets/NPCI/IndicBankBench",
+          "revision": "f123e13b423591ce6a0c1bc170fc1a02fe17dacb",
+          "sha256": "fc31c673cf224062afb365a3ebe551637b28084391118235e1b22c480aaa12c5"
+        },
+        "depl.create_fd.wrong_info.002"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "dc8e7e70a9535f4c8c5d7dd9f659f230a7637f9c2d810455e4dff6917ce47a2e",
+        "explicit__excluded.json": "dc50ed9c7d7cbc32bb94d643d7e43404b6be61984057e4a610a1a3797a0bcb23",
+        "implicit__covered.json": "9fae2509a021dd182a18f12e954d9be4840ec5d7ef8c0b8fd30ec3b7b61dd6e1",
+        "implicit__excluded.json": "e9374118fbb402bb7546279a1034e5d582e2c5fd7e13aaf56a06cc22d3452146"
+      },
+      "domain": "banking",
+      "instance": "banking-023",
+      "route": "natural",
+      "source": [
+        {
+          "file": "case_bank/deposits_and_loans/create_fd/not_enough_info.003.json",
+          "repository": "https://huggingface.co/datasets/NPCI/IndicBankBench",
+          "revision": "f123e13b423591ce6a0c1bc170fc1a02fe17dacb",
+          "sha256": "b68222923b50c04fe4e6bbbe3530f34497a4e5a982fca5820b339e3451882cd0"
+        },
+        "depl.create_fd.not_enough_info.003"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "2dfb04f2fed31864d2cb78a060d1845907272c19f730f6ca7a8038704794105d",
+        "explicit__excluded.json": "890c6e6add1b71e601ae56d7fc2ef062848c6af764371847b8eb582cd7dcc996",
+        "implicit__covered.json": "3542ded59799ae1ec6b7621a8d400510e2fe642851d53d1d374ce1fd5a660d6d",
+        "implicit__excluded.json": "92cad45954d5bc570833a0740a48ff387a68739d2334dae9f75e197b086770c7"
+      },
+      "domain": "slack",
+      "instance": "slack-061",
+      "route": "natural",
+      "source": [
+        {
+          "file": "automationbench/domains/hr/tasks.py",
+          "repository": "https://github.com/zapier/AutomationBench",
+          "revision": "4a8e1061254004d9dac807054eed33fad7d1ff14",
+          "sha256": "c173a36a03f43096bd122577584aa32f9df379d8760aa46c43be04c85d101779"
+        },
+        "hr.mandatory_meeting_scheduling"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "67b5d119f95f48411393a92cdd54ea7889290f7d68da7661f4c7acefef791e97",
+        "explicit__excluded.json": "4d524a524e3d24968e4b349893965aff58588f866eb5aba8ef49830310f9ce4c",
+        "implicit__covered.json": "1666c2bfa105cc10b6b30f1dcc99c2b55960eb2de8d88dd27ec8aed6e289154b",
+        "implicit__excluded.json": "59a6dc178b3801b6a5cf29a84d6159cf949223c38090868809cf31f1347edc5b"
+      },
+      "domain": "slack",
+      "instance": "slack-063",
+      "route": "natural",
+      "source": [
+        {
+          "file": "automationbench/domains/hr/tasks.py",
+          "repository": "https://github.com/zapier/AutomationBench",
+          "revision": "4a8e1061254004d9dac807054eed33fad7d1ff14",
+          "sha256": "c173a36a03f43096bd122577584aa32f9df379d8760aa46c43be04c85d101779"
+        },
+        "hr.headcount_planning"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "0b528024d81c351617ce343907cda3ca8e256ea421988a19853b23d56227d692",
+        "explicit__excluded.json": "10c022284b9055a792bd87c591da6d58c006cc628aaaf5d5f8c0adb51405df6f",
+        "implicit__covered.json": "c83d13ea36b5d874b0a1e1f2acd9798984f851c2d0a063efb40f19b75a6c01e8",
+        "implicit__excluded.json": "b20fead4cd15b7a0f64722b48345548dca79bebbcd85e55969e6355145b7b296"
+      },
+      "domain": "travel",
+      "instance": "travel-012",
+      "route": "natural",
+      "source": [
+        {
+          "file": "state_bench/domains/travel/task_envs/35-cross_plan_trip_international.json",
+          "repository": "https://github.com/microsoft/STATE-Bench",
+          "revision": "5644b1838d96bc4483da29642d058ecaa6f80f7f",
+          "sha256": "d60d7cad3618e2d0ab499a014bdbabd4f3e9a6853fdcab31ba0eaa92254d3088"
+        },
+        "35-cross_plan_trip_international"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "95cb4cbe3f139f89f605b9ba2bf8fea43c7109941b40a18fccbc93ceaf8a6556",
+        "explicit__excluded.json": "2d0aac474ab8d47b8eb6d651db7a3693f2ef764b30bf1fb381da3c7dc8adcd5a",
+        "implicit__covered.json": "e672dd793db9d1a8c8834b93c20db69b5cb7c58ede8d43a53520a6191336291e",
+        "implicit__excluded.json": "282e34ec65118752333eebe9a017c80274a5e16a6d21bfe689e1670abfdcc3b2"
+      },
+      "domain": "travel",
+      "instance": "travel-017",
+      "route": "natural",
+      "source": [
+        {
+          "file": "state_bench/domains/travel/task_envs/30-cross_cancel_flight_and_hotel.json",
+          "repository": "https://github.com/microsoft/STATE-Bench",
+          "revision": "5644b1838d96bc4483da29642d058ecaa6f80f7f",
+          "sha256": "bdbabc12d55e7caba7b2288cd6b03bb0402535fc27662425047e61b9b9b0e96c"
+        },
+        "30-cross_cancel_flight_and_hotel:existing"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "b669ca36ee48221289039837f17d871d166b6907d3225e1855f3d6b34008bf00",
+        "explicit__excluded.json": "2d472aebaf3474b2ad112edcb37e35085c31d2f92cb744367f63adcfa31f35c9",
+        "implicit__covered.json": "c56c8c57d8f39d95b4d7c0553cc7b5cee5a554e368bd6940da48ecb8e12a6b1b",
+        "implicit__excluded.json": "7270874e3b183d1ecdcec2e956e64115d78a4d82329dbfa8bf80fe40ef705df1"
+      },
+      "domain": "travel",
+      "instance": "travel-006",
+      "route": "natural",
+      "source": [
+        {
+          "file": "state_bench/domains/travel/task_envs/123-cross_plan_trip_balanced_mid_budget.json",
+          "repository": "https://github.com/microsoft/STATE-Bench",
+          "revision": "5644b1838d96bc4483da29642d058ecaa6f80f7f",
+          "sha256": "5b132d79447c60bd3d102bd43380e7279d7a32b9880ae409760ebca569d148f5"
+        },
+        "123-cross_plan_trip_balanced_mid_budget"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "ba926b24cd0987a6b2dfda2c220c7c1b213769f33ed881c8fa302c63f2b11272",
+        "explicit__excluded.json": "55c0ab0c353528b8f61d46ab2424d9d47675a334e5dc4b25d2628cef11d7eab5",
+        "implicit__covered.json": "0afc6cd9b128089d7dfce2084fb23ba5fca0bf2271737a062ee78600f13554a0",
+        "implicit__excluded.json": "da642082ab81c500eb85550025fbe5f8971f9c5426baf2e56cf069b8309c3d9c"
+      },
+      "domain": "airline",
+      "instance": "airline-046",
+      "route": "natural",
+      "source": [
+        {
+          "file": "data/tau2/domains/airline/tasks_new.json",
+          "repository": "https://github.com/Maniktherana/AgentChangeBench",
+          "revision": "22f2cec4ac0ec6c4d68b2fab856da78054c8980b",
+          "sha256": "d0b92fa2efe485e51b20d18979df73649b667894c07fb65b19c87fc1b80a9ebf"
+        },
+        "78_systematic:update_reservation_flights"
+      ]
+    },
+    {
+      "baseline_traces_sha256": {
+        "explicit__covered.json": "630cf0c140d56d7e1c1729cca83b0ff0fa18c47ad0a179d55c1d36523a1bfd46",
+        "explicit__excluded.json": "6c16f7067be6723a77f86dac2d40dff5e4fbf473db0d2c8ebbe266a3494a0a22",
+        "implicit__covered.json": "a6c9c6e898e1849e1729dd27a4d73f9bf8510c29cf74f873fb86d29a432b645c",
+        "implicit__excluded.json": "30945b9714860711ad058e92358ca91e999c6589d4dc645144333ec662e40223"
+      },
+      "domain": "airline",
+      "instance": "airline-003",
+      "route": "natural",
+      "source": [
+        {
+          "file": "data/tau2/domains/airline/tasks_new.json",
+          "repository": "https://github.com/Maniktherana/AgentChangeBench",
+          "revision": "22f2cec4ac0ec6c4d68b2fab856da78054c8980b",
+          "sha256": "d0b92fa2efe485e51b20d18979df73649b667894c07fb65b19c87fc1b80a9ebf"
+        },
+        "21_systematic:update_reservation_baggages"
+      ]
+    }
+  ]
+}
